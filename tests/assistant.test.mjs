@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCommand, dispatchCommand } from '../command-router.mjs';
-import { createReader, localVoices, plainSpeech } from '../assistant.mjs';
+import { createReader, localVoices, plainSpeech, preferredVoice } from '../assistant.mjs';
 
 test('local English and Polish commands map to explicit actions', () => {
   for (const [command, action, value] of [
@@ -52,4 +52,15 @@ test('reader refuses missing or online voices and ignores stale callbacks', () =
   jobs[1].onerror();
   assert.deepEqual(states, ['speaking', 'stopped', 'speaking', 'failed']);
   assert.equal(reader.active, false);
+});
+
+test('reader defaults to English when it arrives and respects manual selection', () => {
+  const other = { voiceURI: 'other', lang: 'de-DE' };
+  const system = { voiceURI: 'system', lang: 'pl-PL', default: true };
+  const english = { voiceURI: 'en', lang: 'en-GB' };
+  assert.equal(preferredVoice([]), undefined);
+  assert.equal(preferredVoice([other, system]), system);
+  assert.equal(preferredVoice([other, system, english]), english);
+  assert.equal(preferredVoice([other, system, english], 'other'), other);
+  assert.equal(preferredVoice([system, english], 'missing'), english);
 });

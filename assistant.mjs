@@ -38,6 +38,13 @@ export function localVoices(engine) {
   return (engine?.getVoices() ?? []).filter(voice => voice.localService === true);
 }
 
+export function preferredVoice(voices, selectedURI) {
+  return voices.find(voice => voice.voiceURI === selectedURI)
+    ?? voices.find(voice => /^en(?:[-_]|$)/i.test(voice.lang))
+    ?? voices.find(voice => voice.default)
+    ?? voices[0];
+}
+
 export function createReader(engine, Utterance, report) {
   let current = null;
   function cancel() {

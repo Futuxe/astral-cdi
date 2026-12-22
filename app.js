@@ -1,5 +1,5 @@
 import { createPushToTalk } from './ptt.mjs';
-import { createReader, localVoices } from './assistant.mjs';
+import { createReader, localVoices, preferredVoice } from './assistant.mjs';
 import { dispatchCommand, parseCommand } from './command-router.mjs';
 import { mountCore } from './core.mjs';
 import { createMeter, createTimer, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
@@ -125,10 +125,12 @@ const reader = createReader(engine, window.SpeechSynthesisUtterance, state => {
   $('#voices').disabled = state === 'speaking';
   log(message);
 });
+let selectedVoiceURI;
+$('#voices').addEventListener('change', event => { selectedVoiceURI = event.target.value; });
 function refreshVoices() {
   const voices = localVoices(engine);
   const select = $('#voices');
-  const previous = select.value;
+  const preferred = preferredVoice(voices, selectedVoiceURI);
   select.replaceChildren();
   for (const voice of voices) {
     const option = document.createElement('option');
@@ -136,7 +138,7 @@ function refreshVoices() {
     option.textContent = voice.name + ' · ' + voice.lang;
     select.append(option);
   }
-  if (voices.some(voice => voice.voiceURI === previous)) select.value = previous;
+  if (preferred) select.value = preferred.voiceURI;
   if (reader.active) return;
   select.disabled = $('#speak').disabled = !voices.length;
   $('#reader-state').textContent = voices.length ? 'Ready to read on this device.' : 'No installed voice available in this browser.';
