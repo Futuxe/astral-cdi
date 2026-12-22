@@ -1,59 +1,54 @@
-export function createPushToTalk({ mediaDevices, Recorder, onState = () => {}, onError = () => {}, onComplete = () => {} }) {
+// The visualizer needs a live stream only. It never creates an audio recorder.
+export function createPushToTalk({ mediaDevices, onState = () => {}, onError = () => {}, onComplete = () => {} }) {
   let state = 'idle';
   let requestId = 0;
   let stream = null;
-  let recorder = null;
-  const setState = (next) => { state = next; onState(next, next === 'listening' ? stream : null); };
-  const stopTracks = (activeStream) => activeStream?.getTracks().forEach((track) => track.stop());
+  function setState(next) {
+    state = next;
+    onState(next, next === 'listening' ? stream : null);
+  }
+  function release(active) {
+    let failure;
+    for (const track of active?.getTracks() ?? []) {
+      try { track.stop(); } catch (error) { failure = error; }
+    }
+    return failure;
+  }
+  function stop(cancelled = false) {
+    if (state === 'idle') return;
+    const complete = !cancelled && state === 'listening';
+    requestId++;
+    const active = stream;
+    stream = null;
+    const error = release(active);
+    setState('idle');
+    if (error) onError(error);
+    else if (complete) onComplete();
+  }
   return {
     get state() { return state; },
     async start() {
       if (state !== 'idle') return;
-      const currentRequest = ++requestId;
+      const current = ++requestId;
       setState('requesting');
       try {
-        const requestedStream = await mediaDevices.getUserMedia({ audio: true });
-        if (currentRequest !== requestId) { stopTracks(requestedStream); return; }
-        stream = requestedStream;
-        if (!Recorder) throw new Error('recording_unavailable');
-        recorder = new Recorder(stream);
-        const interrupted = () => {
-          if (currentRequest !== requestId || state !== 'listening') return;
-          this.stop(true);
+        const requested = await mediaDevices.getUserMedia({ audio: true });
+        if (current !== requestId) { release(requested); return; }
+        stream = requested;
+        const tracks = stream.getTracks();
+        if (!tracks.length || tracks.every(track => track.readyState === 'ended')) throw new Error('input_ended');
+        for (const track of tracks) track.addEventListener?.('ended', () => {
+          if (current !== requestId || state !== 'listening') return;
+          stop(true);
           onError(new Error('input_ended'));
-        };
-        for (const track of stream.getTracks()) track.addEventListener?.('ended', interrupted, { once: true });
-        recorder.addEventListener?.('error', interrupted, { once: true });
-        recorder.start(1000);
+        }, { once: true });
         setState('listening');
       } catch (error) {
-        if (currentRequest !== requestId) return;
-        stopTracks(stream);
-        stream = null;
-        recorder = null;
-        setState('idle');
+        if (current !== requestId) return;
+        stop(true);
         onError(error);
       }
     },
-    stop(cancelled = false) {
-      if (state === 'requesting') {
-        requestId += 1;
-        setState('idle');
-        return;
-      }
-      if (state !== 'listening') return;
-      requestId += 1;
-      const activeRecorder = recorder;
-      const activeStream = stream;
-      recorder = null;
-      stream = null;
-      try { if (activeRecorder?.state === 'recording') activeRecorder.stop(); }
-      catch (error) { cancelled = true; onError(error); }
-      finally {
-        stopTracks(activeStream);
-        setState('idle');
-        if (!cancelled) onComplete();
-      }
-    }
+    stop
   };
 }

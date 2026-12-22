@@ -57,8 +57,8 @@ export function readPreferences(raw, defaultTheme = 'ion') {
   let saved;
   try { saved = JSON.parse(raw); } catch { /* Use defaults if storage is unavailable or invalid. */ }
   return {
-    theme: ['ion', 'sakura'].includes(saved?.theme) ? saved.theme : defaultTheme,
-    motion: ['system', 'on', 'off'].includes(saved?.motion) ? saved.motion : 'system',
+    theme: ['ion', 'sakura', 'ember', 'violet'].includes(saved?.theme) ? saved.theme : defaultTheme,
+    motion: ['system', 'on', 'off', 'eco'].includes(saved?.motion) ? saved.motion : 'system',
     shortcut: saved?.shortcut !== false
   };
 }
@@ -76,7 +76,7 @@ export function createMeter(AudioContext) {
     close,
     open(stream) {
       close();
-      if (!AudioContext) return;
+      if (!AudioContext) return false;
       try {
         context = new AudioContext();
         source = context.createMediaStreamSource(stream);
@@ -86,7 +86,8 @@ export function createMeter(AudioContext) {
         source.connect(analyser);
         // No connection to the speakers and no audio buffer is retained after stop.
         context.resume().catch(() => {});
-      } catch { close(); }
+        return true;
+      } catch { close(); return false; }
     },
     level() {
       if (!analyser) return 0;

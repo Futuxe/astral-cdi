@@ -94,7 +94,6 @@ test('losing an input cancels capture, closes the stream and ignores stale event
   }] };
   const mic = createPushToTalk({
     mediaDevices: { getUserMedia: async () => stream },
-    Recorder: class { start() {} },
     onState: (name, active) => events.push([name, active]),
     onComplete: () => assert.fail('Unexpected completion'),
     onError: error => errors.push(error.message)
@@ -110,11 +109,13 @@ test('losing an input cancels capture, closes the stream and ignores stale event
   mic.stop(true);
 });
 
-test('a failed recorder stop still releases the microphone', async () => {
+test('a failed track stop still releases remaining tracks', async () => {
   let closed = false, failed = false;
   const mic = createPushToTalk({
-    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() { closed = true; } }] }) },
-    Recorder: class { start() { this.state = 'recording'; } stop() { throw new Error('device'); } },
+    mediaDevices: { getUserMedia: async () => ({ getTracks: () => [
+      { stop() { throw new Error('device'); } },
+      { stop() { closed = true; } }
+    ] }) },
     onError: () => { failed = true; },
     onComplete: () => assert.fail('Unexpected completion')
   });

@@ -3,6 +3,8 @@ const { PI, sin, cos } = Math;
 const tau = 2 * PI;
 const themes = {
   ion: ['#60f8ff', '#009dff', '#125fff', '#ffb452', '#d2ffff'],
+  ember: ['#ffda88', '#ff8529', '#ec334a', '#79fff4', '#fff8d8'],
+  violet: ['#dbc1ff', '#9365ff', '#346aff', '#6ef0ff', '#fff5ff'],
   sakura: ['#ffb1e0', '#ff439d', '#a13cff', '#ffcb82', '#fff1fc']
 };
 
@@ -117,13 +119,26 @@ function gyroscope(ctx, t, ice, blue, gold) {
 }
 
 // Project a rotating spherical lattice. Latitude ripples respond to the local audio envelope.
-function sphere(ctx, t, level, palette) {
+function sphere(ctx, t, level, palette, efficient) {
   const [ice, blue, indigo, , white] = palette;
   const radius = 158 + 3 * sin(t * 0.9) + 8 * level;
   const turn = t * 0.15;
   const tilt = 0.33 * cos(t * 0.32);
   const c = cos(tilt), s = sin(tilt);
-  const rows = 82, cols = 152;
+  const rows = efficient ? 54 : 82, cols = efficient ? 100 : 152;
+  const rotation = new Float64Array((cols + 1) * 6);
+  // All latitudes share each longitude. Compute the rotating basis once per frame.
+  for (let j = 0; j <= cols; j++) {
+    const angle = tau * j / cols + turn;
+    const p = j * 6;
+    rotation[p] = sin(angle);
+    rotation[p + 1] = cos(angle);
+    rotation[p + 2] = cos(angle * 4 + 1.2 * t);
+    rotation[p + 3] = sin(angle * 4 + 1.2 * t);
+    rotation[p + 4] = sin(7 * angle - t);
+    rotation[p + 5] = cos(7 * angle - t);
+  }
+  let fill, alpha;
   ctx.save();
   ctx.rotate(-0.25 + 0.1 * sin(t * 0.28));
   light(ctx, 0, 0, 192, blue, 0.22);
@@ -138,22 +153,28 @@ function sphere(ctx, t, level, palette) {
     const band = cos(lat);
     const y = sin(lat);
     const ripple = 2.4 * cos(6 * lat - t * 0.74);
+    const rx = cos(ripple), ry = sin(ripple);
+    const lx = cos(11 * lat) * .5, ly = sin(11 * lat) * .5;
+    alpha = -1;
     ctx.beginPath();
     for (let j = 0; j <= cols; j++) {
-      const angle = tau * j / cols + turn;
-      const wave = cos(angle * 4 + ripple + 1.2 * t) + 0.5 * sin(7 * angle - t + 11 * lat);
+      const p = j * 6;
+      const wave = rotation[p + 2] * rx - rotation[p + 3] * ry + rotation[p + 4] * lx + rotation[p + 5] * ly;
       const r = radius + band * (5.5 + 6 * level) * wave;
-      const z = band * sin(angle);
+      const z = band * rotation[p];
       const py = y + band * 0.064 * wave;
       const depth = z * c + py * s;
-      const px = r * band * cos(angle);
+      const px = r * band * rotation[p + 1];
       const v = r * (py * c - z * s);
       ctx.lineTo(px, v);
       if (j === cols) continue;
       const size = (depth > 0 ? 1.2 : 0.6) + (i * j % 19 === 2 ? 1.3 : 0);
-      ctx.fillStyle = depth < 0 ? blue : i % 7 ? ice : white;
-      ctx.globalAlpha = (depth > 0 ? 0.74 : 0.32) * (0.32 + 0.68 * band);
-      ctx.fillRect(px, v, size, size);
+      const color = depth < 0 ? blue : i % 7 ? ice : white;
+      const opacity = (depth > 0 ? 0.74 : 0.32) * (0.32 + 0.68 * band);
+      if (color !== fill) ctx.fillStyle = fill = color;
+      if (opacity !== alpha) ctx.globalAlpha = alpha = opacity;
+      const dot = efficient ? size * 1.35 : size;
+      ctx.fillRect(px, v, dot, dot);
     }
     ctx.strokeStyle = i % 5 ? blue : ice;
     ctx.lineWidth = 0.65;
@@ -163,7 +184,7 @@ function sphere(ctx, t, level, palette) {
   // Fine, drifting filaments form brighter folds across the particle shell.
   for (let k = 0; k < 3; k++) {
     ctx.rotate(k === 0 ? 0.22 : 1.1);
-    for (let i = -10; i <= 10; i++) {
+    for (let i = -10; i <= 10; i += efficient ? 2 : 1) {
       ctx.beginPath();
       for (let j = 0; j <= 120; j++) {
         const a = PI * j / 120;
@@ -190,12 +211,12 @@ function sphere(ctx, t, level, palette) {
   light(ctx, 0, 0, 10 + level * 7, white, 0.97);
 }
 
-export function drawCore(ctx, t, theme, level) {
+export function drawCore(ctx, t, theme, level, efficient = false) {
   const palette = themes[theme];
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   gyroscope(ctx, t, palette[0], palette[1], palette[3]);
-  sphere(ctx, t, level, palette);
+  sphere(ctx, t, level, palette, efficient);
   ctx.restore();
 }
 
@@ -203,18 +224,19 @@ export function mountCore(canvas, getLevel) {
   const context = canvas.getContext('2d');
   if (!context) return () => {};
   const scale = document.createElement('canvas');
-  let frameId, last = -Infinity, time = 0, theme, motion, visible = true;
+  let frameId, last = -Infinity, time = 0, theme, motion, efficient = false, visible = true;
   function paint(now) {
     if (motion && visible && !document.hidden) frameId = requestAnimationFrame(paint);
-    if (now - last < 1000 / 30 - 1) return;
-    if (motion) time += Math.min(60, now - last) / 1000;
+    const fps = efficient ? 15 : 30;
+    if (now - last < 1000 / fps - 1) return;
+    if (motion) time += Math.min(100, now - last) / 1000;
     last = now;
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(scale, 0, 0);
     context.save();
     context.translate(canvas.width / 2, canvas.height / 2);
     context.scale(canvas.width / 600, canvas.height / 600);
-    drawCore(context, time, theme, motion ? getLevel() : 0);
+    drawCore(context, time, theme, motion ? getLevel() : 0, efficient);
     context.restore();
   }
   function refresh() {
@@ -224,7 +246,7 @@ export function mountCore(canvas, getLevel) {
     paint(performance.now());
   }
   function resize() {
-    const width = Math.max(1, Math.min(1080, Math.round(canvas.clientWidth * devicePixelRatio)));
+    const width = Math.max(1, Math.min(efficient ? 540 : 1080, Math.round(canvas.clientWidth * devicePixelRatio)));
     canvas.width = canvas.height = scale.width = scale.height = width;
     const ctx = scale.getContext('2d');
     ctx.setTransform(width / 600, 0, 0, width / 600, width / 2, width / 2);
@@ -234,8 +256,9 @@ export function mountCore(canvas, getLevel) {
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; refresh(); }).observe(canvas);
   document.addEventListener('visibilitychange', refresh);
-  return (palette, animate) => {
+  return (palette, animate, lowPower = false) => {
     theme = palette;
+    efficient = lowPower;
     motion = animate;
     resize();
   };

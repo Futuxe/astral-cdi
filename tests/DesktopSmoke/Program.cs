@@ -97,15 +97,17 @@ internal static class Program
                 if (!resumed.StartsWith("[\"Studio cue\",\"sakura\",\"17:00\",false,") || !resumed.Contains('%'))
                     throw new Exception("Session recovery or Windows metrics failed");
 
-                foreach (var (w, h) in new[] { (800, 570), (1024, 720), (1280, 820), (1600, 1000) })
+                foreach (var (w, h) in new[] { (800, 560), (916, 660), (1024, 720), (1280, 820), (1600, 1000) })
                 {
                     window.Width = w;
                     window.Height = h;
-                    await Task.Delay(350);
+                    view.ZoomFactor = w >= 1280 ? 1024.0 / w : 1;
+                    await Task.Delay(400);
                     var layout = await view.ExecuteScriptAsync("""
                       (() => {
                         const box = s => document.querySelector(s).getBoundingClientRect();
-                        const overflow = document.documentElement.scrollWidth - innerWidth;
+                        const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+                        const extraHeight = document.documentElement.scrollHeight - innerHeight;
                         const overlap = box('nav').right > box('.utilities').left + 1 ||
                             box('h1').right > box('nav').left + 1;
                         const watch = ['#talk','#next-action','#date','#remaining','.timer-body','#focus-history'];
@@ -113,8 +115,8 @@ internal static class Program
                           const el = document.querySelector(s);
                           return el.scrollWidth > el.clientWidth + 2;
                         });
-                        return {width: innerWidth, height: innerHeight, extraHeight: document.documentElement.scrollHeight - innerHeight,
-                          overflow, overlap, clipped, ok: overflow <= 1 && !overlap && !clipped.length};
+                        return {width: innerWidth, height: innerHeight, extraHeight,
+                          overflow, overlap, clipped, ok: overflow <= 1 && extraHeight <= 1 && !overlap && !clipped.length};
                       })()
                       """);
                     Console.WriteLine("Layout " + layout);

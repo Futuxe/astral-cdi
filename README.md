@@ -9,7 +9,7 @@ Astral runs alongside Explorer as a regular Windows app. The portfolio plays a r
 - Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run.
 - Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout across restarts. Alt+1 through Alt+4 switch workspaces. These controls affect Astral panels only.
 - Choose a 5, 25, or 50 minute preset. Open History for a 1–90 minute custom timer, or type `17 minute timer`. Pause to change durations. The focus icon hides the side panels until you press Escape. The activity panel keeps the last 50 events in memory.
-- Open **Settings** to choose Ion blue or Sakura, disable sphere motion, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
+- Open **Settings** to choose Ion blue, Sakura, Ember, or Violet, reduce rendering cost with Economy (15 FPS), disable motion with Still, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
 - The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
 
 ## Time and system status
@@ -44,7 +44,7 @@ On Windows, choose **Push to talk** or press Space with the dashboard background
 
 Review the result and choose **Run command**. Escape cancels listening or discards the proposed command. Low-confidence results are rejected. There is no file access, app launching, or arbitrary text dictation through voice commands. The microphone stays off until you ask. If recognition is unavailable, type with Ctrl+K.
 
-Choose **Settings → Microphone mode → Visualizer only** to disable recognition. The local browser preview supports only visualization, which requires HTTPS or localhost. Stop, press Escape, switch panels, or hide the dashboard to release the input. Astral does not save or upload audio.
+Choose **Settings → Microphone mode → Visualizer only** to disable recognition. The local browser preview supports only visualization, which requires HTTPS or localhost and enabled sphere motion. It uses a Web Audio level meter without recording audio. Stop, press Escape, switch panels, or hide the dashboard to release the input. Astral does not save or upload audio.
 
 No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To undo the dashboard update, revert its commit and rebuild the host. Desktop plans, settings and timers live in a per-user WebView2 profile under `%LOCALAPPDATA%\AstralCDI\WebView2`. Earlier builds used a profile beside the executable. That profile is left untouched, so older settings may need to be selected again.
 

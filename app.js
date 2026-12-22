@@ -65,6 +65,11 @@ function log(message) {
   }
 }
 
+function updateMotion() {
+  const animate = ['on', 'eco'].includes(preferences.motion) || (preferences.motion === 'system' && !motion.matches);
+  if (!animate && ptt.state !== 'idle') cancelAudio();
+  setCore(preferences.theme, animate, preferences.motion === 'eco');
+}
 function updatePreferences() {
   root.dataset.theme = preferences.theme;
   $('#voice-mode-row').hidden = !desktop;
@@ -78,8 +83,7 @@ function updatePreferences() {
   $('#motion').value = preferences.motion;
   $('#ptt-key').checked = preferences.shortcut;
   $('#talk kbd').hidden = !preferences.shortcut;
-  const animate = preferences.motion === 'on' || (preferences.motion === 'system' && !motion.matches);
-  setCore(preferences.theme, animate);
+  updateMotion();
 }
 
 $('#preferences').addEventListener('change', () => {
@@ -95,7 +99,7 @@ $('#preferences').addEventListener('change', () => {
   }
   catch { log('Preferences limited to this session'); }
 });
-motion.addEventListener('change', () => setCore(preferences.theme, preferences.motion === 'on' || (preferences.motion === 'system' && !motion.matches)));
+motion.addEventListener('change', updateMotion);
 
 function renderMic(state) {
   root.dataset.mic = state;
@@ -148,10 +152,9 @@ $('#voice-review').addEventListener('close', () => {
 
 const ptt = createPushToTalk({
   mediaDevices: navigator.mediaDevices,
-  Recorder: window.MediaRecorder,
   onState(state, stream) {
-    if (stream) meter.open(stream);
-    else meter.close();
+    if (!stream) meter.close();
+    else if (!meter.open(stream)) throw new Error('audio_meter_unavailable');
     renderMic(state);
   },
   onError(error) {
@@ -178,7 +181,14 @@ function toggleAudio() {
     return;
   }
   if (ptt.state === 'listening') ptt.stop();
-  else if (ptt.state === 'idle') ptt.start();
+  else if (ptt.state === 'idle') {
+    if (!window.AudioContext) { show('Audio visualization is unavailable.'); return; }
+    if (preferences.motion === 'off' || (motion.matches && preferences.motion === 'system')) {
+      show('Sphere motion is off. Choose Animated or Economy to visualize audio.');
+      return;
+    }
+    ptt.start();
+  }
 }
 talk.addEventListener('click', toggleAudio);
 $('#voice-cancel').addEventListener('click', cancelAudio);
