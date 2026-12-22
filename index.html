@@ -67,7 +67,7 @@
             <button id="reminder-open" aria-label="Reminders" title="Reminders"><svg><use href="#bell"/></svg><span id="reminder-count"></span></button>
           </div>
           <div class="readout"><time id="clock">--:--</time><span id="seconds">--</span></div>
-          <div id="date"></div>
+          <button id="date" title="Calendar (Alt+C)" aria-haspopup="dialog"></button>
           <div class="ruler" aria-hidden="true"></div>
         </section>
         <section class="panel spaces">
@@ -212,6 +212,7 @@
       <dt>Focus sounds</dt><dd>Alt + S</dd>
       <dt>Reminders</dt><dd>Alt + R</dd>
       <dt>Focus rounds</dt><dd>Alt + T</dd>
+      <dt>Calendar</dt><dd>Alt + C</dd>
       <dt>World clocks</dt><dd>Alt + W</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
@@ -296,12 +297,35 @@
     <p>Try 10 km to mi, 32 °F in °C, 45 × 12 or time in New York.</p>
   </dialog>
   <button id="reminder-alert" hidden><svg><use href="#bell"/></svg><span id="due-count" role="status"></span> · Review</button>
+  <dialog id="calendar" aria-labelledby="calendar-title">
+    <div class="heading"><h2 id="calendar-title">Calendar</h2><button data-close>Close</button></div>
+    <div class="calendar-controls">
+      <button id="calendar-back" aria-label="Previous month">‹</button>
+      <strong id="calendar-month" aria-live="polite"></strong>
+      <button id="calendar-next" aria-label="Next month">›</button>
+      <button id="calendar-today">Today</button>
+    </div>
+    <div class="calendar-week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+    <div id="calendar-grid" role="group" aria-labelledby="calendar-month"></div>
+    <p id="calendar-summary" role="status"></p>
+    <ul id="calendar-list"></ul>
+    <div class="answer-actions">
+      <button id="calendar-create" class="primary">Add reminder</button>
+      <button id="calendar-review">Manage reminders</button>
+    </div>
+    <p>Dots show scheduled reminders. Repeating times are projected. Finish the current reminder to schedule the next.</p>
+  </dialog>
   <dialog id="reminders" aria-labelledby="reminders-title">
     <div class="heading"><h2 id="reminders-title">Reminders</h2><button data-close>Close</button></div>
     <input id="reminder-text" type="text" maxlength="120" placeholder="What should I remember?" aria-label="Reminder text" autocomplete="off">
     <div class="reminder-schedule">
       <input id="reminder-time" type="datetime-local" step="1" aria-label="Local date and time">
-      <label>Daily<input id="reminder-daily" type="checkbox"></label>
+      <select id="reminder-repeat" aria-label="Repeat reminder">
+        <option value="once">Once</option>
+        <option value="daily">Daily</option>
+        <option value="weekdays">Weekdays</option>
+        <option value="weekly">Weekly</option>
+      </select>
     </div>
     <div class="reminder-actions">
       <button id="reminder-save" class="primary">Add reminder</button>

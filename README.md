@@ -36,11 +36,15 @@ Use **Alt+S** or the headphone icon. Choose Rain, Surf, Drift or Brown noise and
 
 Select **Stop when the timer ends** to fade out at the end of a session. Timer and reminder chimes are opt-in for the current session. Enabling chimes plays a short preview. Astral remembers the sound selection and volume, and always starts silently.
 
-## Reminders
+## Calendar and reminders
+
+Press **Alt+C** or choose the date beneath the clock. Use arrow keys to select a day and Page Up or Page Down to move by month. See scheduled reminders alongside the last seven days of focus totals. Choose **Add reminder** to start a draft for the selected date. A dot marks days with reminders, including projected repeats.
 
 Press **Alt+R** or choose the bell beside the clock. Try `remind me in 15 minutes to stretch`, `remind me tomorrow at 09:00 to check the build`, or `remind me daily at 18:30 to review tasks`. Review the local date and time, then add the reminder. Reminder text is never run as a command.
 
-Astral stores up to 32 reminders locally. Due items appear while Astral is open, including in the mini timer. A missed reminder waits for the next launch. Mark a daily item done to schedule the next occurrence. Snoozing adds five minutes without moving its daily time. Stop a series with **Stop daily**. Undo reverses the last change during the session.
+Astral stores up to 32 reminders locally. Due items appear while Astral is open, including in the mini timer. A missed reminder waits for the next launch. Choose **Daily**, **Weekdays** or **Weekly** to repeat. Weekly reminders use the weekday of the chosen date. Mark a repeating reminder done to schedule the next occurrence. Snoozing adds five minutes without moving its usual time. Stop a series with **Stop repeat**. Undo reverses the last change during the session.
+
+Other examples include `remind me every Monday at 09:00 to check the plan`, `remind me weekdays at 17:00 to wrap up`, and `remind me in 1 hour and 5 minutes to check the build`.
 
 ## Quick answers and world clocks
 

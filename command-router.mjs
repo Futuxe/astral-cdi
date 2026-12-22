@@ -17,6 +17,7 @@ export function parseCommand(input) {
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['calendar', 'open calendar', 'agenda', 'show calendar'].includes(command)) return { ok: true, action: 'calendar' };
   if (['world clocks', 'open world clocks', 'world clock', 'clocks'].includes(command)) return { ok: true, action: 'clocks' };
   if (['focus sounds', 'sounds', 'open sounds', 'soundscape'].includes(command)) return { ok: true, action: 'sound' };
   if (['stop sound', 'stop sounds'].includes(command)) return { ok: true, action: 'stopSound' };

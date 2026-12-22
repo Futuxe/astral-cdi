@@ -1,4 +1,4 @@
-import { createAgenda, dueAt, inputTime, maxReminders } from './reminders.mjs';
+import { createAgenda, dueAt, inputTime, maxReminders, isWeekday, repeatOf } from './reminders.mjs';
 
 export function mountReminders({ $, storage, openPanel, root, log, chime }) {
   const agenda = createAgenda(storage.load('reminders'));
@@ -6,7 +6,7 @@ export function mountReminders({ $, storage, openPanel, root, log, chime }) {
   const list = $('#reminder-list');
   const text = $('#reminder-text');
   const date = $('#reminder-time');
-  const repeat = $('#reminder-daily');
+  const repeat = $('#reminder-repeat');
   const feedback = $('#reminder-feedback');
   const banner = $('#reminder-alert');
   const undo = $('#undo-reminder');
@@ -17,7 +17,7 @@ export function mountReminders({ $, storage, openPanel, root, log, chime }) {
     editing = item.id ?? null;
     text.value = item.text || '';
     date.value = inputTime(item.when || Math.ceil(Date.now() / 60000) * 60000 + 15 * 60000);
-    repeat.checked = item.daily === true;
+    repeat.value = repeatOf(item);
     $('#reminder-save').textContent = editing ? 'Save changes' : 'Add reminder';
     $('#reminder-reset').hidden = !editing;
     feedback.textContent = '';
@@ -38,7 +38,12 @@ export function mountReminders({ $, storage, openPanel, root, log, chime }) {
       date.focus();
       return;
     }
-    const ok = agenda.save({ text: text.value, when, daily: repeat.checked }, editing);
+    if (repeat.value === 'weekdays' && !isWeekday(new Date(when))) {
+      feedback.textContent = 'Choose a Monday through Friday for the first weekday reminder.';
+      date.focus();
+      return;
+    }
+    const ok = agenda.save({ text: text.value, when, repeat: repeat.value }, editing);
     if (!ok) { feedback.textContent = 'Limit of ' + maxReminders + ' reminders reached.'; return; }
     const changed = Boolean(editing);
     edit();
@@ -60,7 +65,7 @@ export function mountReminders({ $, storage, openPanel, root, log, chime }) {
       title.textContent = item.text;
       time.dateTime = new Date(when).toISOString();
       time.textContent = (due ? 'Due · ' : item.snoozedUntil ? 'Snoozed · ' : '') +
-        format.format(when) + (item.daily ? ' · Daily' : '');
+        format.format(when) + (item.repeat === 'once' ? '' : ' · ' + item.repeat);
       row.dataset.due = String(due);
       info.append(title, time);
       function add(label, callback) {
@@ -77,11 +82,11 @@ export function mountReminders({ $, storage, openPanel, root, log, chime }) {
         undo.focus();
       }
       if (due) {
-        add('Done', () => change('complete', item.daily ? 'Next occurrence scheduled' : 'Reminder completed'));
+        add('Done', () => change('complete', item.repeat === 'once' ? 'Reminder completed' : 'Next occurrence scheduled'));
         add('+5 min', () => change('snooze', 'Snoozed for five minutes'));
       }
       add('Edit', () => { edit(item); text.focus(); });
-      add(item.daily ? 'Stop daily' : 'Remove', () => change('remove', 'Reminder removed'));
+      add(item.repeat === 'once' ? 'Remove' : 'Stop repeat', () => change('remove', 'Reminder removed'));
       row.append(info, buttons);
       list.append(row);
     }
@@ -151,5 +156,5 @@ export function mountReminders({ $, storage, openPanel, root, log, chime }) {
     tick();
   });
   tick();
-  return { open, tick };
+  return { open, tick, list: agenda.list };
 }

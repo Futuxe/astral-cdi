@@ -315,7 +315,7 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
   history();
   draw();
   return {
-    tick, control, duration, report, rounds, quiet, timer,
+    tick, control, duration, report, rounds, quiet, timer, days: focus.days,
     get series() { return focus.series; },
     get goal() { return focus.goal; },
     minutesToday: () => focus.days().at(-1).minutes

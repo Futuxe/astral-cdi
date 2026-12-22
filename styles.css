@@ -656,3 +656,24 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
 #goal-message { color: var(--ink) }
 #goal-help { margin-top: 6px }
 #current-session { text-align: right }
+
+#date:hover { text-decoration: underline; text-underline-offset: 3px }
+.calendar-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 12px }
+.calendar-controls button { min-width: 35px; min-height: 34px; font-size: 22px; background: var(--line); border-radius: 6px }
+#calendar-month { flex: 1; text-align: center; font-size: 16px; font-weight: 500 }
+#calendar-today { font-size: 13px; padding-inline: 9px }
+.calendar-week, #calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center }
+.calendar-week { color: var(--quiet); margin-bottom: 6px; font: 12px var(--mono) }
+#calendar-grid button { position: relative; border-radius: 6px; min-height: clamp(32px, 5svh, 42px); font: 14px var(--mono); border: 1px solid transparent }
+#calendar-grid [data-outside=true] { color: var(--quiet); opacity: .7 }
+#calendar-grid [aria-current=date] { border-color: var(--cyan) }
+#calendar-grid [data-events=true]::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; background: var(--hot); border-radius: 50% }
+#calendar-grid button:hover { background: var(--line) }
+#calendar-grid [aria-pressed=true], #calendar-grid [aria-pressed=true]:hover { color: var(--bg); background: var(--cyan) }
+#calendar-grid [aria-pressed=true]::after { background: var(--bg) }
+#calendar-summary { color: var(--cyan); font-size: 14px }
+#calendar-list { max-height: 18svh; overflow-y: auto; margin-bottom: 12px }
+#calendar-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding-block: 9px; font-size: 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+#calendar-list time { font: 13px var(--mono); color: var(--cyan) }
+#calendar-list small { color: var(--quiet) }
+#calendar-list [data-due=true] small { color: var(--hot) }

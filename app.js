@@ -1,3 +1,4 @@
+import { mountCalendar } from './calendar.mjs';
 import { mountClocks } from './clock-panel.mjs';
 import { mountSound } from './sound.mjs';
 import { mountReminders } from './reminder-panel.mjs';
@@ -369,6 +370,8 @@ const { timer } = focus;
 const clocks = mountClocks({ $, openPanel, storage, log });
 const reminders = mountReminders({ $, storage, openPanel, root, log, chime: sound.chime });
 
+const calendar = mountCalendar({ $, openPanel, reminders, focus, log });
+
 function tick() {
   const now = new Date();
   $('#clock').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
@@ -380,6 +383,7 @@ function tick() {
   focus.tick();
   reminders.tick();
   clocks.tick();
+  calendar.tick();
   if ($('#system').open) drawStatus();
 }
 
@@ -476,6 +480,7 @@ const handlers = {
   sound: sound.open,
   stopSound: sound.stop,
   reminders: reminders.open,
+  calendar: calendar.open,
   clocks: clocks.open,
   answer: clocks.answer,
   plan: planner.edit,
@@ -527,10 +532,11 @@ function renderResults() {
     ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
     ['Focus sounds', 'Rain, Surf, Drift and Brown noise', 'focus sounds'],
     ['Stop sounds', 'Silence ambient audio', 'stop sound'],
-    ['Open reminders', 'One-time and daily alerts', 'reminders'],
+    ['Open reminders', 'One-time and repeating alerts', 'reminders'],
     ['System status', 'PC info and quick actions', 'status'],
     ['Give me a briefing', 'Time, next task and focus progress', 'briefing'],
     ['Read aloud', 'Local voice', 'open reader'],
+    ['Calendar', 'Browse scheduled reminders', 'open calendar'],
     ['World clocks', 'Pin up to six cities', 'world clocks'],
     ['Show time', 'Local clock', 'time'],
     ['Show date', 'Calendar', 'date'],
@@ -562,7 +568,7 @@ function renderResults() {
     return;
   }
   const directLabel = {
-    clocks: 'World clocks', answer: exact.value?.result,
+    calendar: 'Open calendar', clocks: 'World clocks', answer: exact.value?.result,
     sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
@@ -649,7 +655,7 @@ document.addEventListener('keydown', event => {
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyC: 'open calendar', KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();
