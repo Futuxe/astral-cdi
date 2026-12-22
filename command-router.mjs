@@ -13,6 +13,8 @@ export function parseCommand(input) {
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['focus sounds', 'sounds', 'open sounds', 'soundscape'].includes(command)) return { ok: true, action: 'sound' };
+  if (['stop sound', 'stop sounds'].includes(command)) return { ok: true, action: 'stopSound' };
   if (['mini timer', 'mini mode', 'compact timer', 'open mini timer'].includes(command)) return { ok: true, action: 'mini' };
   if (['apps', 'open apps', 'windows apps'].includes(command)) return { ok: true, action: 'apps' };
   const app = command.match(/^(?:open |launch )?(calculator|paint|notepad)$/);

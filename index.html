@@ -18,6 +18,7 @@
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
     <symbol id="mini" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 11h7v6h-7z" fill="currentColor"/></symbol>
     <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7zm5 10q2 3 4 0M12 1v2"/></symbol>
+    <symbol id="headphones" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 1 1 18 0v4M3 14h4v7H5a2 2 0 0 1-2-2zM21 14h-4v7h2a2 2 0 0 0 2-2z"/></symbol>
     <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.4-2.1 1.2-2.5-.5-2 3.5L4.5 11v2l-1.8 2.4 2 3.5 2.5-.5 2.1 1.2L10 22h4l.7-2.4 2.1-1.2 2.5.5 2-3.5-1.8-2.4v-2l1.8-2.4-2-3.5-2.5.5-2.1-1.2L14 2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
     <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
     <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
@@ -50,6 +51,7 @@
       </nav>
       <div class="utilities">
         <button class="connection" data-panel="system" title="System status" aria-label="System status"><i></i><span id="connection">Online</span></button>
+        <button class="icon" id="sound-open" data-panel="sound" aria-label="Focus sounds" title="Focus sounds"><svg><use href="#headphones"/></svg></button>
         <button class="icon" id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" hidden><svg><use href="#expand"/></svg></button>
         <button class="icon" id="settings" data-panel="preferences" aria-label="Settings" title="Settings"><svg><use href="#gear"/></svg></button>
       </div>
@@ -99,7 +101,7 @@
             <button id="mini-pin" aria-pressed="true">Unpin</button>
             <button id="mini-return" title="Return to dashboard (Esc)">Restore ↗</button>
           </div>
-          <div><button id="quiet-toggle" class="primary">Start</button><button id="quiet-exit">Exit focus <kbd>Esc</kbd></button></div>
+          <div><button id="quiet-toggle" class="primary">Start</button><button id="quiet-sound" class="icon" data-panel="sound" aria-label="Focus sounds" title="Focus sounds"><svg><use href="#headphones"/></svg></button><button id="quiet-exit">Exit focus <kbd>Esc</kbd></button></div>
         </div>
         <div class="voice-state" role="status"><span id="voice-state">Standby</span></div>
         <div class="voice-controls">
@@ -207,6 +209,7 @@
       <dt>Arrange panels</dt><dd>Alt + L</dd>
       <dt>Focus view</dt><dd>Alt + F</dd>
       <dt id="mini-shortcut" hidden>Mini timer</dt><dd id="mini-key" hidden>Alt + M</dd>
+      <dt>Focus sounds</dt><dd>Alt + S</dd>
       <dt>Reminders</dt><dd>Alt + R</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
@@ -264,6 +267,20 @@
     <p id="reminder-feedback" role="status"></p>
     <ul id="reminder-list"></ul>
     <p>Alerts appear inside Astral. Missed reminders wait until your next visit. Try “remind me in 15 minutes to stretch” in Commands.</p>
+  </dialog>
+  <dialog id="sound" aria-labelledby="sound-title">
+    <div class="heading"><h2 id="sound-title">Focus sounds</h2><button data-close>Close</button></div>
+    <div class="sound-console">
+      <svg aria-hidden="true"><use href="#headphones"/></svg>
+      <div id="sound-status" role="status">Sound off</div>
+      <button id="sound-toggle" class="primary">Play sound</button>
+    </div>
+    <label>Soundscape<select id="sound-scene"><option>Rain</option><option>Surf</option><option>Drift</option><option>Brown noise</option></select></label>
+    <label for="sound-volume">Volume<output id="volume-output" for="sound-volume">25%</output></label>
+    <input id="sound-volume" type="range" min="0" max="65" step="1" value="25">
+    <label>Stop when the timer ends<input id="sound-finish" type="checkbox" checked></label>
+    <label>Timer and reminder chimes<input id="sound-cues" type="checkbox"></label>
+    <p>Generated locally. Enabling chimes plays a sample. Sounds continue after you close this panel and fade out while you speak or listen to a briefing. Audio starts off each session.</p>
   </dialog>
   <dialog id="apps" aria-labelledby="apps-title">
     <div class="heading"><h2 id="apps-title">Windows apps</h2><button data-close>Close</button></div>

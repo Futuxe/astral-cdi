@@ -25,5 +25,6 @@
     <Content Include="..\window-tools.mjs" Link="web\window-tools.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\reminders.mjs" Link="web\reminders.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\reminder-panel.mjs" Link="web\reminder-panel.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\sound.mjs" Link="web\sound.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

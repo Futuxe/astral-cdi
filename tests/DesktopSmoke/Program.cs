@@ -166,6 +166,13 @@ internal static class Program
                       click('#undo-reminder');
                       check($('#reminder-list').children.length === 1, 'undo reminder');
                       click('#reminders [data-close]');
+                      click('#sound-open');
+                      check($('#sound').open && $('#sound-status').textContent === 'Sound off', 'quiet startup');
+                      check(!$('#sound-cues').checked, 'unexpected startup chime');
+                      $('#sound-scene').value = 'Drift';
+                      $('#sound-scene').dispatchEvent(new Event('change'));
+                      check($('#sound-status').textContent === 'Sound off', 'selection started audio');
+                      click('#sound [data-close]');
                       click('#quiet-enter');
                       check(!$('#quiet-controls').hidden && getComputedStyle($('header')).display === 'none', 'focus mode');
                       click('#quiet-exit');

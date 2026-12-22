@@ -46,7 +46,7 @@ export function createFocus(raw, now = Date.now) {
   };
 }
 
-export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio }) {
+export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete }) {
   const focus = createFocus(storage.load('focus'));
   const { timer } = focus;
   const root = document.documentElement;
@@ -111,6 +111,7 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio 
     if (focus.complete()) {
       persist();
       history();
+      onComplete?.();
       log(timer.minutes + ' min complete');
       show('Focus timer complete. Time for a break.');
       $('#focus-announcement').textContent = 'Focus timer complete.';

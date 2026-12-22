@@ -24,6 +24,12 @@ Press **Alt+M** or use the mini-window icon on the timer. The small timer shares
 
 Type `open apps` in Commands or choose **Windows apps** in System status. The chooser supports Calculator, Notepad, and Paint. Typing an app name selects it in the chooser. Choose the app and confirm the Windows prompt to launch it. No files or arguments are passed. If an app is missing, Astral reports that and leaves the system unchanged.
 
+## Focus sounds
+
+Use **Alt+S** or the headphone icon. Choose Rain, Surf, Drift or Brown noise and press **Play sound**. Astral generates the sounds locally. They fade during microphone use and read-aloud playback. Stop playback from the headphone panel, the `stop sound` command, or Alt+S in mini mode.
+
+Select **Stop when the timer ends** to fade out at the end of a session. Timer and reminder chimes are opt-in for the current session. Enabling chimes plays a short preview. Astral remembers the sound selection and volume, and always starts silently.
+
 ## Reminders
 
 Press **Alt+R** or choose the bell beside the clock. Try `remind me in 15 minutes to stretch`, `remind me tomorrow at 09:00 to check the build`, or `remind me daily at 18:30 to review tasks`. Review the local date and time, then add the reminder. Reminder text is never run as a command.

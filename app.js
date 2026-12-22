@@ -1,3 +1,4 @@
+import { mountSound } from './sound.mjs';
 import { mountReminders } from './reminder-panel.mjs';
 import { mountWindowTools } from './window-tools.mjs';
 import { monitor } from './resources.mjs';
@@ -103,7 +104,9 @@ $('#preferences').addEventListener('change', () => {
 });
 motion.addEventListener('change', updateMotion);
 
+const sound = mountSound({ $, log, openPanel, storage });
 function renderMic(state) {
+  sound.duck(state !== 'idle');
   root.dataset.mic = state;
   $('#voice-state').textContent = { idle: 'Standby', requesting: 'Mic permission', listening: 'Listening' }[state];
   $('#talk span').textContent = state === 'listening' ? (voiceCommands ? 'Cancel command' : 'Stop visualizer') : state === 'requesting' ? 'Waiting' : voiceCommands ? 'Push to talk' : 'Start visualizer';
@@ -208,6 +211,7 @@ const reader = createReader(engine, window.SpeechSynthesisUtterance, state => {
   const message = {
     speaking: 'Reading aloud', finished: 'Reading complete', stopped: 'Reading stopped', failed: 'Local voice unavailable'
   }[state];
+  sound.duck(state === 'speaking');
   $('#reader-state').textContent = message;
   $('#speech-text').readOnly = state === 'speaking';
   $('#brief-me').disabled = state === 'speaking' || Boolean($('#speech-text').value.trim());
@@ -359,9 +363,9 @@ function drawWorkspace() {
   }
 }
 
-const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio });
+const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete: sound.onComplete });
 const { timer } = focus;
-const reminders = mountReminders({ $, storage, openPanel, root, log });
+const reminders = mountReminders({ $, storage, openPanel, root, log, chime: sound.chime });
 
 function tick() {
   const now = new Date();
@@ -466,6 +470,8 @@ if (desktop) {
 const handlers = {
   ...mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, show, log,
     changed: () => document.dispatchEvent(new Event('astral-window-change')) }),
+  sound: sound.open,
+  stopSound: sound.stop,
   reminders: reminders.open,
   plan: planner.edit,
   arrange: () => openPanel('arrange'),
@@ -513,6 +519,8 @@ function renderResults() {
   const actions = [
     ['Open dashboard', 'Home', 'open dashboard'],
     ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
+    ['Focus sounds', 'Rain, Surf, Drift and Brown noise', 'focus sounds'],
+    ['Stop sounds', 'Silence ambient audio', 'stop sound'],
     ['Open reminders', 'One-time and daily alerts', 'reminders'],
     ['System status', 'PC info and quick actions', 'status'],
     ['Give me a briefing', 'Time, next task and focus progress', 'briefing'],
@@ -542,6 +550,7 @@ function renderResults() {
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
   const directLabel = {
+    sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
     quiet: 'Open focus view', history: 'Focus history',
@@ -603,21 +612,22 @@ results.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing) return;
   if (root.dataset.mini === 'on') {
+    if (event.altKey && event.code === 'KeyS') { event.preventDefault(); sound.stop(); return; }
     if (event.key === 'Escape' || (event.altKey && event.code === 'KeyM')) {
       event.preventDefault();
       if (!event.repeat) $('#mini-return').click();
     }
     return;
   }
-  if (root.dataset.quiet === 'on' && !$('dialog[open]')) {
-    if (event.key === 'Escape') focus.quiet(false);
+  if (root.dataset.quiet === 'on') {
+    if (event.key === 'Escape' && !$('dialog[open]')) focus.quiet(false);
     return;
   }
   if ($('#planner').open || $('#reminders').open) return;
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

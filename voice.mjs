@@ -1,6 +1,6 @@
 // The native recognizer can offer only these actions for manual review.
 const allowed = new Map([
-  'open reminders', 'open apps', 'mini timer', 'give me a briefing', 'open focus view', 'focus history',
+  'focus sounds', 'stop sound', 'open reminders', 'open apps', 'mini timer', 'give me a briefing', 'open focus view', 'focus history',
   'show status', 'what time is it', 'what day is it', 'open projects',
   'open activity', 'open settings', 'open plan', 'open reader',
   'switch to focus', 'switch to studio', 'switch to rest', 'switch to notes',
