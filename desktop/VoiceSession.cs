@@ -8,6 +8,7 @@ internal sealed class VoiceSession : IDisposable
 {
     internal static readonly string[] Commands =
     [
+        "give me a briefing", "open focus view", "focus history",
         "show status", "what time is it", "what day is it", "open projects",
         "open activity", "open settings", "open plan", "open reader",
         "switch to focus", "switch to studio", "switch to rest", "switch to notes",
@@ -30,6 +31,20 @@ internal sealed class VoiceSession : IDisposable
         timeout.Tick += (_, _) => End("timeout");
     }
 
+    internal static Grammar CommandGrammar(System.Globalization.CultureInfo culture)
+    {
+        var choices = new Choices();
+        foreach (var phrase in Commands)
+        {
+            var command = new GrammarBuilder { Culture = culture };
+            command.Append("Astral " + phrase);
+            choices.Add(command);
+        }
+        var grammar = new GrammarBuilder { Culture = culture };
+        grammar.Append(choices);
+        return new Grammar(grammar);
+    }
+
     internal void Start(int id)
     {
         if (engine != null) End("cancelled");
@@ -43,10 +58,7 @@ internal sealed class VoiceSession : IDisposable
             if (installed == null) { End("unavailable"); return; }
 
             engine = new SpeechRecognitionEngine(installed);
-            var phrases = new Choices(Commands.Select(s => "Astral " + s).ToArray());
-            var grammar = new GrammarBuilder { Culture = installed.Culture };
-            grammar.Append(phrases);
-            engine.LoadGrammar(new Grammar(grammar));
+            engine.LoadGrammar(CommandGrammar(installed.Culture));
             engine.InitialSilenceTimeout = TimeSpan.FromSeconds(5);
             engine.BabbleTimeout = TimeSpan.FromSeconds(5);
             engine.RecognizeCompleted += Completed;

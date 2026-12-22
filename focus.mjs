@@ -176,5 +176,5 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio 
   });
   history();
   draw();
-  return { tick, control, duration, report, quiet, timer };
+  return { tick, control, duration, report, quiet, timer, minutesToday: () => focus.days().at(-1).minutes };
 }

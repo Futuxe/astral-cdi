@@ -506,3 +506,9 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
   #resources, .bottom { height: 28px; min-height: 28px }
   main { padding-block: 6px; gap: 6px }
 }
+
+.project-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center }
+#project-query { width: 100%; padding: 12px }
+#project-help, #scan-feedback { overflow-wrap: anywhere }
+#project-list { margin-top: 12px; max-height: 38svh; overflow-y: auto }
+#scan-feedback { color: var(--cyan) }

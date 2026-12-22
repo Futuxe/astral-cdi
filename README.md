@@ -4,13 +4,19 @@
 
 Astral runs alongside Explorer as a regular Windows app. The portfolio plays a recording. The local browser preview and desktop app share the same HTML, CSS, JavaScript modules, and Canvas renderer. The Windows host uses WPF on .NET 10 and Microsoft.Web.WebView2 1.0.4402.50, plus System.Speech 10.0.0 for on-device English commands. The dashboard has no package dependencies or build step.
 
+## Try the Windows app
+
+[Open the Windows builds](https://github.com/Futuxe/astral-cdi/actions/workflows/windows.yml). Choose a successful run on `main` and download **Astral-Windows-x64** from Artifacts. Extract the entire ZIP and run **Astral.Desktop.exe**. The build includes .NET. The Microsoft Edge WebView2 Runtime is required. The executable is unsigned.
+
+For a quick tour, press Ctrl+K, enter `task Review my build`, save the plan, then enter `brief me`. Use the focus icon on the timer to hide distractions. Press Escape to return.
+
 ## Dashboard
 
 - Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run.
 - Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout across restarts. Alt+1 through Alt+4 switch workspaces. These controls affect Astral panels only.
 - Choose a 5, 25, or 50 minute preset. Open History for a 1–90 minute custom timer, or type `17 minute timer`. Pause to change durations. The focus icon hides the side panels until you press Escape. The activity panel keeps the last 50 events in memory.
 - Open **Settings** to choose Ion blue, Sakura, Ember, or Violet, reduce rendering cost with Economy (15 FPS), disable motion with Still, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
-- The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
+- The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning, or choose **Cancel scan** while the background check runs. Filter results by name or type. Cancelling leaves the last successful results in place. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
 
 ## Time and system status
 
@@ -30,23 +36,26 @@ Use the pulse button beside the command palette to open quick actions and live s
 
 | Enter | Result |
 | --- | --- |
+| `brief me` | Review a greeting, time, workspace, next task and focus progress |
+| `focus history` | Show daily totals and choose a custom timer |
+| `focus view` | Hide the side panels |
 | `PC info` | Show dashboard status and available local voices |
 | `switch to Studio` | Change workspaces |
 | `start a 25-minute timer` | Start a timer when no timer is running |
 | `what time is it?` | Show the local time |
 | `say Good morning` | Open an editable preview for read-aloud |
 
-Review the text and choose **Read aloud** to start playback. The reader selects an English voice when available and remembers your choice for the current session. Only voices identified as local by the browser are listed. If none are available, the rest of the dashboard still works. Stop or close the reader to cancel speech. Closing the reader clears its text. The log records playback state only. The parser and reader require no API keys, model calls, Windows settings changes, or extra permissions.
+Briefings include the next unfinished task. Workspace notes are excluded. Review the text and choose **Read aloud** to start playback. The reader selects an English voice when available and remembers your choice for the current session. Only voices identified as local by the browser are listed. If none are available, the rest of the dashboard still works. Stop or close the reader to cancel speech. Closing the reader clears its text. The log records playback state only. The parser and reader require no API keys, model calls, Windows settings changes, or extra permissions.
 
 ## Microphone and permissions
 
-On Windows, choose **Push to talk** or press Space with the dashboard background focused. Approve a single microphone request, then say “Astral, show status”, “Astral, switch to Studio”, or “Astral, start a five minute timer”. The help link below the button lists every supported phrase. Astral uses an installed English speech recognizer with a fixed grammar. It stops after one command or at most nine seconds. No wake-word service runs.
+On Windows, choose **Push to talk** or press Space with the dashboard background focused. Approve a single microphone request, then say “Astral, give me a briefing”, “Astral, switch to Studio”, or “Astral, start a five minute timer”. The help link below the button lists every supported phrase. Astral uses an installed English speech recognizer with a fixed grammar. It stops after one command or at most nine seconds. No wake-word service runs.
 
 Review the result and choose **Run command**. Escape cancels listening or discards the proposed command. Low-confidence results are rejected. There is no file access, app launching, or arbitrary text dictation through voice commands. The microphone stays off until you ask. If recognition is unavailable, type with Ctrl+K.
 
 Choose **Settings → Microphone mode → Visualizer only** to disable recognition. The local browser preview supports only visualization, which requires HTTPS or localhost and enabled sphere motion. It uses a Web Audio level meter without recording audio. Stop, press Escape, switch panels, or hide the dashboard to release the input. Astral does not save or upload audio.
 
-No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To undo the dashboard update, revert its commit and rebuild the host. Desktop plans, settings and timers live in a per-user WebView2 profile under `%LOCALAPPDATA%\AstralCDI\WebView2`. Earlier builds used a profile beside the executable. That profile is left untouched, so older settings may need to be selected again.
+No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To roll back, close the current app and run an earlier build from its original directory. Desktop plans, settings and timers live in a per-user WebView2 profile under `%LOCALAPPDATA%\AstralCDI\WebView2`. Earlier builds used a profile beside the executable. That profile is left untouched, so older settings may need to be selected again.
 
 ## Run and test
 
@@ -69,3 +78,5 @@ Run the JavaScript checks with Node.js 22.7 or later.
 node --check app.js
 node --test tests/*.test.mjs
 ```
+
+To run the native smoke test on Windows, use `dotnet run --project tests/DesktopSmoke/DesktopSmoke.csproj -c Release`. It opens the WPF host with a fresh temporary WebView2 profile, exercises the planner, reader and timer, reloads the app, and checks five viewport sizes. The project scanner runs against synthetic folders. If a local English recognizer is installed, the test emulates a command without accessing a microphone.

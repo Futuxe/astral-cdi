@@ -1,13 +1,60 @@
 using Astral.Desktop;
 using System.Windows;
+using System.IO;
+using System.Speech.Recognition;
 using Microsoft.Web.WebView2.Wpf;
 
 // Run in an isolated test output directory, never in the installed app profile.
 internal static class Program
 {
+    private static void CheckLocalFeatures()
+    {
+        // Synthetic files only, created in this test's own temporary project folder.
+        var fixture = Directory.CreateTempSubdirectory("AstralFixture-");
+        try
+        {
+            foreach (var (name, marker) in new[] {
+                ("test-site", "index.html"), ("app", "sample.csproj"),
+                ("node_modules", "package.json"), ("c-tools", "CMakeLists.txt"),
+                ("inner/too-deep", "go.mod") })
+            {
+                var dir = fixture.CreateSubdirectory(name);
+                File.WriteAllText(Path.Combine(dir.FullName, marker), "");
+            }
+            var scan = ProjectScanner.Scan(fixture.FullName);
+            if (!scan.Projects.Select(x => x.Kind).SequenceEqual(new[] { ".NET", "CMake", "Website" }))
+                throw new Exception("Unexpected project scanner results");
+            try
+            {
+                ProjectScanner.Scan(fixture.FullName, new CancellationToken(true));
+                throw new Exception("Scan did not cancel");
+            }
+            catch (OperationCanceledException) { }
+            Console.WriteLine("Passed local folder limits, filtering and cancellation.");
+        }
+        finally { fixture.Delete(true); }
+
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        _ = VoiceSession.CommandGrammar(culture);
+        var installed = SpeechRecognitionEngine.InstalledRecognizers()
+            .FirstOrDefault(r => r.Culture.TwoLetterISOLanguageName == "en");
+        if (installed == null)
+        {
+            Console.WriteLine("No English recognizer on runner. Grammar constructed, emulation skipped.");
+            return;
+        }
+        using var engine = new SpeechRecognitionEngine(installed);
+        engine.LoadGrammar(VoiceSession.CommandGrammar(installed.Culture));
+        var result = engine.EmulateRecognize("Astral show status");
+        if (!string.Equals(result?.Text, "Astral show status", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Speech grammar emulation failed");
+        Console.WriteLine("Passed speech grammar emulation without microphone input.");
+    }
+
     [STAThread]
     public static int Main()
     {
+        CheckLocalFeatures();
         var app = new Application();
         var window = new MainWindow();
         var profile = System.IO.Directory.CreateTempSubdirectory("AstralTest-");
@@ -53,6 +100,13 @@ internal static class Program
                       $('#plan-note').value = 'Studio cue';
                       click('#save-plan');
                       check($('#next-action').textContent === 'Ship a demo', 'save task');
+                      click('#search');
+                      $('#launcher-query').value = 'brief me';
+                      $('#launcher-query').dispatchEvent(new Event('input'));
+                      click('#launcher-results button');
+                      check($('#reader').open && $('#speech-text').value.includes('Ship a demo'), 'briefing');
+                      check(!$('#speech-text').value.includes('Studio cue'), 'private notes');
+                      click('#reader [data-close]');
                       click('#finish-next');
                       check($('#plan-stats').textContent === '1 of 1 done', 'task completion');
                       click('[data-space="Focus"]');

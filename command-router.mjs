@@ -10,6 +10,7 @@ export function parseCommand(input) {
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['briefing', 'brief me', 'give me a briefing'].includes(command)) return { ok: true, action: 'briefing' };
   if (['plan', 'open plan', 'tasks', 'notes'].includes(command)) return { ok: true, action: 'plan' };
   if (command === 'open dashboard') return { ok: true, action: 'dashboard' };
   if (command === 'open projects') return { ok: true, action: 'projects' };

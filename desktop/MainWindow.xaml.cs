@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private bool closed;
     private bool prompting;
     private int? pendingVoice;
+    private CancellationTokenSource? activeScan;
 
     public MainWindow()
     {
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             closed = true;
+            activeScan?.Cancel();
             voice.Dispose();
             AstralView.Dispose();
         };
@@ -74,16 +76,27 @@ public partial class MainWindow : Window
             return;
         }
 
-        var decision = MessageBox.Show(this,
-            "Allow the microphone for the sphere visualizer? Audio levels stay on this device and are discarded when you stop.",
-            "Astral microphone permission", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-        e.State = decision == MessageBoxResult.Yes ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+        var deferral = e.GetDeferral();
+        Dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                e.State = CoreWebView2PermissionState.Deny;
+                if (closed || !IsActive) return;
+                var decision = MessageBox.Show(this,
+                    "Allow the microphone for the sphere visualizer? Audio levels stay on this device and are discarded when you stop.",
+                    "Astral microphone permission", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                if (decision == MessageBoxResult.Yes) e.State = CoreWebView2PermissionState.Allow;
+            }
+            finally { deferral.Complete(); }
+        });
     }
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!IsAstralOrigin(e.Uri)) { e.Cancel = true; return; }
         voice.CancelActive();
+        activeScan?.Cancel();
         pendingVoice = null;
     }
 
@@ -122,8 +135,24 @@ public partial class MainWindow : Window
                 Dispatcher.InvokeAsync(() => ConfirmVoice(id));
                 return;
             }
-            if (type.GetString() != "scan-projects" || prompting) return;
+            if (type.GetString() == "cancel-scan")
+            {
+                activeScan?.Cancel();
+                return;
+            }
+            if (type.GetString() != "scan-projects" || activeScan != null || prompting) return;
+            var scan = new CancellationTokenSource();
+            activeScan = scan;
+            Dispatcher.InvokeAsync(() => ChooseProjects(scan));
+        }
+        catch (JsonException) { /* Ignore malformed host messages. */ }
+    }
 
+    private async void ChooseProjects(CancellationTokenSource request)
+    {
+        try
+        {
+            request.Token.ThrowIfCancellationRequested();
             var picker = new OpenFolderDialog
             {
                 Title = "Choose a folder containing your projects",
@@ -134,26 +163,32 @@ public partial class MainWindow : Window
                 Send(new { type = "project-scan-result", status = "cancelled" });
                 return;
             }
-
-            var scan = ProjectScanner.Scan(picker.FolderName);
-            var messageText = scan.Truncated ? "Scan limited to the first 500 immediate subfolders." : null;
+            var folder = picker.FolderName;
+            request.Token.ThrowIfCancellationRequested();
+            Send(new { type = "project-scan-result", status = "scanning" });
+            var scan = await Task.Run(() => ProjectScanner.Scan(folder, request.Token), request.Token);
+            request.Token.ThrowIfCancellationRequested();
             Send(new
             {
                 type = "project-scan-result",
                 status = "complete",
-                folder = picker.FolderName,
+                folder,
                 projects = scan.Projects,
-                message = messageText
+                message = scan.Truncated ? "Limit reached (500 subfolders or 100 results)." : null
             });
+        }
+        catch (OperationCanceledException)
+        {
+            Send(new { type = "project-scan-result", status = "cancelled" });
         }
         catch (Exception)
         {
-            Send(new
-            {
-                type = "project-scan-result",
-                status = "error",
-                message = "That folder could not be scanned. Choose a folder you can access."
-            });
+            Send(new { type = "project-scan-result", status = "error" });
+        }
+        finally
+        {
+            activeScan = null;
+            request.Dispose();
         }
     }
 

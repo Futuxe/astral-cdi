@@ -206,11 +206,12 @@
       <button data-panel="activity">Activity log</button><button data-panel="preferences">Settings</button>
       <button id="console-shortcut">Commands</button><button id="refresh-status">Refresh status</button>
     </div>
-    <p>Try “what time is it?”, “25 minute timer”, or “say good morning” in Commands. All actions run locally.</p>
+    <p>Try “brief me”, “17 minute timer”, or “say good morning” in Commands. All actions run locally.</p>
   </dialog>
   <dialog id="reader" aria-labelledby="reader-title">
     <div class="heading"><h2 id="reader-title">Read aloud</h2><button data-close>Close</button></div>
     <label>Local voice<select id="voices"></select></label>
+    <button id="brief-me" class="text">Prepare a workspace briefing<svg><use href="#arrow"/></svg></button>
     <textarea id="speech-text" rows="4" maxlength="600" placeholder="Text to read aloud" aria-label="Text to read aloud"></textarea>
     <div class="quick-grid"><button id="speak">Read aloud</button><button id="stop-speech" disabled>Stop</button></div>
     <p id="reader-state" role="status"></p>
@@ -219,7 +220,13 @@
   <dialog id="projects" aria-labelledby="projects-title">
     <div class="heading"><h2 id="projects-title">Projects</h2><button data-close>Close</button></div>
     <p id="project-help"></p>
-    <button id="project-scan" class="primary" hidden>Choose a folder</button>
+    <div class="project-controls">
+      <button id="project-scan" class="primary" hidden>Choose a folder</button>
+      <button id="cancel-scan" class="text" hidden>Cancel scan</button>
+    </div>
+    <p id="scan-feedback" role="status"></p>
+    <input id="project-query" type="search" maxlength="80" aria-label="Filter projects" placeholder="Filter by name or type" autocomplete="off" hidden>
+    <p id="no-projects" hidden>No matches. Try another name or type.</p>
     <ul id="project-list" aria-live="polite"></ul>
   </dialog>
   <dialog id="activity" aria-labelledby="activity-title">

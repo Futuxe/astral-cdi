@@ -3,7 +3,7 @@ import { mountFocus } from './focus.mjs';
 import { mountPlanner } from './planner.mjs';
 import { createVoiceSession, spokenPhrases } from './voice.mjs';
 import { createPushToTalk } from './ptt.mjs';
-import { createReader, localVoices, preferredVoice } from './assistant.mjs';
+import { briefing, createReader, localVoices, preferredVoice } from './assistant.mjs';
 import { dispatchCommand, parseCommand } from './command-router.mjs';
 import { mountCore } from './core.mjs';
 import { createMeter, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
@@ -207,6 +207,8 @@ const reader = createReader(engine, window.SpeechSynthesisUtterance, state => {
     speaking: 'Reading aloud', finished: 'Reading complete', stopped: 'Reading stopped', failed: 'Local voice unavailable'
   }[state];
   $('#reader-state').textContent = message;
+  $('#speech-text').readOnly = state === 'speaking';
+  $('#brief-me').disabled = state === 'speaking' || Boolean($('#speech-text').value.trim());
   $('#stop-speech').disabled = state !== 'speaking';
   $('#speak').disabled = state === 'speaking';
   $('#voices').disabled = state === 'speaking';
@@ -259,10 +261,30 @@ $('#speak').addEventListener('click', () => {
     $('#reader-state').textContent = 'Enter readable text and select an available local voice.';
   }
 });
+function readDraft(text = '') {
+  openPanel('reader');
+  $('#speech-text').value = text;
+  $('#brief-me').disabled = Boolean(text.trim());
+  $('#speech-text').focus();
+}
+function prepareBriefing() {
+  focus.tick();
+  readDraft(briefing({
+    time: new Date(), space: workspace.name, plan: planner.current(),
+    timer, minutesToday: focus.minutesToday()
+  }));
+  log('Briefing prepared');
+}
+$('#brief-me').addEventListener('click', prepareBriefing);
+$('#speech-text').addEventListener('input', () => {
+  $('#brief-me').disabled = Boolean($('#speech-text').value.trim()) || reader.active;
+});
 $('#stop-speech').addEventListener('click', reader.cancel);
 $('#reader').addEventListener('close', () => {
+  if ($('#reader').open) return;
   reader.cancel();
   $('#speech-text').value = '';
+  $('#brief-me').disabled = false;
 });
 engine?.addEventListener('voiceschanged', () => {
   if ($('#reader').open) refreshVoices();
@@ -318,6 +340,7 @@ function tick() {
 
 function addProject(name, description, href) {
   const row = document.createElement('li');
+  row.dataset.filter = (name + ' ' + description.split(' · ')[0]).toLowerCase();
   const label = document.createElement(href ? 'a' : 'strong');
   if (href) {
     label.href = href;
@@ -329,25 +352,59 @@ function addProject(name, description, href) {
   detail.textContent = description;
   row.append(label, detail);
   $('#project-list').append(row);
+  $('#project-query').hidden = false;
 }
+const projectQuery = $('#project-query');
+const projectScan = $('#project-scan');
+const feedback = $('#scan-feedback');
+function filterProjects() {
+  const terms = projectQuery.value.toLowerCase().trim().split(/\s+/);
+  const items = [...$('#project-list').children];
+  for (const item of items) item.hidden = !terms.every(term => item.dataset.filter.includes(term));
+  $('#no-projects').hidden = !items.length || items.some(item => !item.hidden);
+}
+projectQuery.addEventListener('input', filterProjects);
 function requestScan() {
-  if (!desktop) return;
+  if (!desktop || projectScan.disabled) return;
   openPanel('projects');
   log('Folder picker opened');
+  projectScan.disabled = true;
+  feedback.textContent = 'Waiting for a folder…';
   desktop.postMessage({ type: 'scan-projects' });
 }
+function cancelScan() {
+  if (!desktop || !projectScan.disabled || $('#cancel-scan').disabled) return;
+  $('#cancel-scan').disabled = true;
+  feedback.textContent = 'Stopping scan…';
+  desktop.postMessage({ type: 'cancel-scan' });
+}
+$('#cancel-scan').addEventListener('click', cancelScan);
+$('#projects').addEventListener('close', cancelScan);
 function renderScan(message) {
-  if (message.status === 'cancelled') {
-    log('Folder selection cancelled');
+  const busy = message.status === 'scanning';
+  projectScan.disabled = busy;
+  $('#cancel-scan').hidden = !busy;
+  $('#cancel-scan').disabled = false;
+  if (busy) {
+    feedback.textContent = 'Checking project markers…';
     return;
   }
+  if (message.status === 'cancelled') {
+    feedback.textContent = 'Cancelled. Your previous results are unchanged.';
+    log('Project scan cancelled');
+    return;
+  }
+  feedback.textContent = '';
   if (message.status !== 'complete' || !Array.isArray(message.projects)) {
     log('Folder scan failed');
     $('#project-help').textContent = 'Could not scan this folder. Choose a folder you can access.';
     return;
   }
   $('#project-list').replaceChildren();
+  projectQuery.hidden = true;
+  projectQuery.value = '';
   for (const project of message.projects) addProject(project.name, project.kind + ' · ' + project.path);
+  filterProjects();
   const count = message.projects.length;
   const summary = count + (count === 1 ? ' project found' : ' projects found');
   $('#project-help').textContent = summary + ' in ' + message.folder + ' and its immediate subfolders. ' + (message.message || '');
@@ -395,7 +452,8 @@ const handlers = {
   status: () => openPanel('system'),
   time: () => { show('Local time · ' + $('#clock').textContent); log('Time checked'); },
   date: () => { show($('#date').textContent); log('Date checked'); },
-  reader: (value = '') => { openPanel('reader'); $('#speech-text').value = value; $('#speech-text').focus(); },
+  reader: readDraft,
+  briefing: prepareBriefing,
   scanProjects: desktop ? requestScan : undefined
 };
 function run(command) {
@@ -413,6 +471,7 @@ function renderResults() {
     ['Open dashboard', 'Home', 'open dashboard'],
     ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
     ['System status', 'PC info and quick actions', 'status'],
+    ['Give me a briefing', 'Time, next task and focus progress', 'briefing'],
     ['Read aloud', 'Local voice', 'open reader'],
     ['Show time', 'Local clock', 'time'],
     ['Show date', 'Calendar', 'date'],
@@ -435,7 +494,7 @@ function renderResults() {
   const directLabel = {
     quiet: 'Open focus view', history: 'Focus history',
     plan: 'Edit ' + workspace.name + ' plan',
-    reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
+    briefing: 'Review workspace briefing', reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
     status: 'System status', layout: 'Select layout', workspace: 'Switch workspace',
     scanProjects: 'Choose a project folder', time: 'Show time', date: 'Show date',
     dashboard: 'Open dashboard', activity: 'Open activity', projects: 'Open projects',

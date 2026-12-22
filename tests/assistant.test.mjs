@@ -64,3 +64,21 @@ test('reader defaults to English when it arrives and respects manual selection',
   assert.equal(preferredVoice([other, system, english], 'other'), other);
   assert.equal(preferredVoice([system, english], 'missing'), english);
 });
+
+test('briefing builds a local review draft, omitting notes, links and unrelated tasks', async () => {
+  const { briefing } = await import('../assistant.mjs');
+  const data = {
+    time: new Date(2026, 11, 22, 16, 5), space: 'Focus',
+    plan: { count: 2, done: 1, next: 'Review outline https://example.com', snippet: 'Personal notes' },
+    timer: { remaining: 90000, running: false, minutes: 25 }, minutesToday: 50
+  };
+  const draft = briefing(data);
+  assert.match(draft, /Good afternoon/);
+  assert.match(draft, /1 of 2 tasks complete/);
+  assert.match(draft, /Review outline/);
+  assert.doesNotMatch(draft, /example|Personal notes/);
+  assert.match(draft, /paused with 2 minutes/);
+  assert.match(draft, /50 minutes/);
+  assert.equal(parseCommand('Astral, give me a briefing').action, 'briefing');
+  assert.equal(parseCommand('brief me').action, 'briefing');
+});

@@ -29,3 +29,32 @@ test('repeated start does not request another microphone stream while active', a
   assert.equal(calls.permission, 1);
   controller.stop(true);
 });
+
+test('after cancellation a new request can succeed even if a stale permission resolves late', async () => {
+  const streams = [], stopped = [];
+  const mic = createPushToTalk({
+    mediaDevices: { getUserMedia: () => new Promise(resolve => streams.push(resolve)) }
+  });
+  const first = mic.start();
+  mic.stop(true);
+  const second = mic.start();
+  const stream = id => ({ getTracks: () => [{ stop: () => stopped.push(id) }] });
+  streams[1](stream(2));
+  await second;
+  streams[0](stream(1));
+  await first;
+  assert.equal(mic.state, 'listening');
+  assert.deepEqual(stopped, [1]);
+  mic.stop();
+  assert.deepEqual(stopped, [1, 2]);
+});
+
+test('missing input and empty tracks return to standby', async () => {
+  for (const mediaDevices of [undefined, {getUserMedia: async () => ({ getTracks: () => [] })}]) {
+    const errors = [];
+    const mic = createPushToTalk({ mediaDevices, onError: e => errors.push(e) });
+    await mic.start();
+    assert.equal(mic.state, 'idle');
+    assert.equal(errors.length, 1);
+  }
+});

@@ -84,3 +84,27 @@ export function createReader(engine, Utterance, report) {
     }
   };
 }
+
+// Generate a plain-text draft only. The reader needs a separate user action.
+export function briefing({ time, space, plan, timer, minutesToday }) {
+  const hour = time.getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const lines = [
+    greeting + '. It’s ' + time.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.',
+    'You’re in ' + space + '.'
+  ];
+  if (!plan.count) lines.push('No tasks planned here yet.');
+  else if (plan.done === plan.count) lines.push(plan.count === 1 ? 'Your task is complete.' : 'All ' + plan.count + ' tasks are complete.');
+  else {
+    lines.push(plan.done + ' of ' + plan.count + ' tasks complete.');
+    const next = plainSpeech(plan.next);
+    if (next) lines.push('Up next, ' + next + '.');
+  }
+  const left = Math.ceil(timer.remaining / 60000);
+  if (!left) lines.push('Your timer is complete.');
+  else if (timer.running || timer.remaining < timer.minutes * 60000) {
+    lines.push('The timer is ' + (timer.running ? 'running' : 'paused') + ' with ' + left + (left === 1 ? ' minute left.' : ' minutes left.'));
+  }
+  lines.push('You’ve completed ' + minutesToday + (minutesToday === 1 ? ' minute' : ' minutes') + ' of focus today.');
+  return lines.join(' ');
+}

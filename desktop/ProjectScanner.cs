@@ -16,8 +16,9 @@ internal static class ProjectScanner
         "vendor", "dist", "build", "target", "packages"
     };
 
-    public static ProjectScan Scan(string folder)
+    public static ProjectScan Scan(string folder, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         var root = Path.GetFullPath(folder);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException();
 
@@ -25,6 +26,7 @@ internal static class ProjectScanner
         var truncated = false;
         foreach (var child in Directory.EnumerateDirectories(root, "*", SearchOption.TopDirectoryOnly))
         {
+            token.ThrowIfCancellationRequested();
             if (folders.Count > MaxFolders)
             {
                 truncated = true;
@@ -47,6 +49,7 @@ internal static class ProjectScanner
         var projects = new List<ProjectEntry>();
         foreach (var candidate in folders)
         {
+            token.ThrowIfCancellationRequested();
             var kind = DetectKind(candidate);
             if (kind is null) continue;
             projects.Add(new ProjectEntry(Path.GetFileName(candidate.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), candidate, kind));
@@ -57,7 +60,7 @@ internal static class ProjectScanner
             }
         }
 
-        return new ProjectScan(projects, truncated);
+        return new ProjectScan(projects.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray(), truncated);
     }
 
     private static string? DetectKind(string folder)
@@ -71,6 +74,11 @@ internal static class ProjectScanner
             if (File.Exists(Path.Combine(folder, "go.mod"))) return "Go";
             if (File.Exists(Path.Combine(folder, "pom.xml")) || HasAny(folder, "build.gradle", "build.gradle.kts")) return "Java";
             if (File.Exists(Path.Combine(folder, "composer.json"))) return "PHP";
+            if (File.Exists(Path.Combine(folder, "CMakeLists.txt"))) return "CMake";
+            if (HasAny(folder, "*.vcxproj")) return "C++";
+            if (File.Exists(Path.Combine(folder, "pubspec.yaml"))) return "Dart";
+            if (File.Exists(Path.Combine(folder, "index.html"))) return "Website";
+            if (Directory.Exists(Path.Combine(folder, ".git"))) return "Git";
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
