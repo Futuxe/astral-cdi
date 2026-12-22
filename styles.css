@@ -677,3 +677,39 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
 #calendar-list time { font: 13px var(--mono); color: var(--cyan) }
 #calendar-list small { color: var(--quiet) }
 #calendar-list [data-due=true] small { color: var(--hot) }
+
+#voice-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 12px }
+#ask-open { color: var(--cyan); font-weight: 600 }
+#ask-open:hover { text-decoration: underline; text-underline-offset: 3px }
+:is([data-mini=on], [data-quiet=on]) #voice-options { display: none }
+#assistant { width: min(94vw, 610px); max-height: 92svh }
+#assistant .heading { margin-bottom: 5px }
+.ask-meta, .ask-meta > span, #ask-prompts, .ask-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.ask-meta { min-height: 35px; justify-content: space-between; font: 12px var(--mono); color: var(--quiet) }
+.ask-meta i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan) }
+.ask-meta strong { color: var(--cyan) }
+#ask-intro { padding: clamp(14px, 5vh, 36px) 2px 6px; text-align: center }
+#ask-intro .mark { margin-bottom: 14px }
+#ask-intro strong { display: block; font-size: clamp(16px, 4vw, 23px); font-weight: 500 }
+#ask-intro p { max-width: 42ch; margin-inline: auto }
+#ask-thread { overflow: auto; max-height: min(42svh, 420px); padding: 3px; scrollbar-gutter: stable }
+#ask-thread:empty { display: none }
+#ask-thread article { padding: 10px 0 }
+#ask-thread p { overflow-wrap: anywhere; font-size: 15px; color: var(--ink); margin: 0; white-space: pre-line; user-select: text }
+#ask-thread .ask-user { width: fit-content; max-width: 90%; margin-left: auto; padding: 8px 14px; background: rgb(var(--accent) / .12); border-radius: 12px 12px 0 12px; color: var(--cyan) }
+#ask-thread .ask-reply { margin: 14px 0 4px; padding-left: 12px; border-left: 2px solid rgb(var(--accent) / .45) }
+.ask-links { gap: 18px; padding-left: 14px }
+.ask-links button, #ask-prompts button, #ask-clear { min-height: 32px; color: var(--quiet); font-size: 13px }
+#ask-prompts { margin-block: 14px }
+#ask-prompts button { border: 1px solid var(--line); padding: 5px 10px; border-radius: 16px }
+#ask-prompts button:hover, #ask-clear:hover, .ask-links button:hover { color: var(--cyan); border-color: var(--cyan) }
+#ask-query { flex: 1; min-width: 0; height: 46px; padding-inline: 12px }
+#ask-submit { padding-inline: 14px }
+#assistant .ask-hint { margin-bottom: 0; font-size: 12px }
+@media (max-height: 650px) {
+  #assistant { padding-block: 12px }
+  #ask-thread { max-height: 34svh }
+  #ask-intro { padding-top: 6px }
+  #ask-intro .mark { display: none }
+  #ask-prompts { margin-block: 8px }
+}

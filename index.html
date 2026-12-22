@@ -108,7 +108,10 @@
           <button id="talk" aria-describedby="mic-help"><svg><use href="#mic"/></svg><span>Push to talk</span><kbd>Space</kbd></button>
           <button id="voice-cancel" class="icon" aria-label="Cancel capture" title="Cancel capture (Escape)" hidden><svg><use href="#close"/></svg></button>
         </div>
-        <button class="help" id="mic-help" data-panel="voice-info"><svg><use href="#info"/></svg>Audio visualizer · Local only</button>
+        <div id="voice-options">
+          <button data-ask class="help" id="ask-open" title="Ask Astral (Alt+A)" aria-haspopup="dialog">Ask Astral</button>
+          <button class="help" id="mic-help" data-panel="voice-info"><svg><use href="#info"/></svg>Audio visualizer · Local only</button>
+        </div>
       </section>
 
       <div class="stack right">
@@ -212,6 +215,7 @@
       <dt>Focus sounds</dt><dd>Alt + S</dd>
       <dt>Reminders</dt><dd>Alt + R</dd>
       <dt>Focus rounds</dt><dd>Alt + T</dd>
+      <dt>Ask Astral</dt><dd>Alt + A</dd>
       <dt>Calendar</dt><dd>Alt + C</dd>
       <dt>World clocks</dt><dd>Alt + W</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
@@ -361,11 +365,31 @@
     <p id="apps-feedback" role="status"></p>
     <p>Astral opens only these three Windows apps, with no files or arguments. You can cancel each request.</p>
   </dialog>
+  <dialog id="assistant" aria-labelledby="ask-title">
+    <div class="heading"><h2 id="ask-title">Ask Astral</h2><button data-close>Close</button></div>
+    <div class="ask-meta">
+      <span><i></i>Local · <strong id="ask-space"></strong></span>
+      <button id="ask-clear" hidden>Clear chat</button>
+    </div>
+    <div id="ask-intro">
+      <svg viewBox="0 0 44 40" aria-hidden="true" class="mark"><path fill="currentColor" stroke="none" d="M22 1 1 38l9-3L22 13l9 16-9-5-7 12 7-4 21 7z"/></svg>
+      <strong>What would you like to check?</strong>
+      <p>Ask about your tasks, schedule, focus time or PC. You can also try a calculation or a city’s local time.</p>
+    </div>
+    <div id="ask-thread" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
+    <div id="ask-prompts" aria-label="Suggested questions"></div>
+    <div class="composer">
+      <input id="ask-query" type="text" maxlength="80" placeholder="Ask a question…" aria-label="Your question" autocomplete="off" spellcheck="false">
+      <button id="ask-submit" class="primary">Ask <svg><use href="#arrow"/></svg></button>
+    </div>
+    <p class="ask-hint">Local answers only. The last eight exchanges clear when you switch workspaces or reload.</p>
+  </dialog>
   <dialog id="system" aria-labelledby="system-title">
     <div class="heading"><h2 id="system-title">System status</h2><button data-close>Close</button></div>
     <dl id="status-details"></dl>
     <div class="quick-grid">
-      <button data-panel="reader">Read aloud</button><button data-panel="projects">Projects</button>
+      <button data-ask>Ask Astral</button><button data-panel="reader">Read aloud</button>
+      <button data-panel="projects">Projects</button>
       <button data-panel="activity">Activity log</button><button data-panel="preferences">Settings</button>
       <button id="quick-reminders">Reminders</button>
       <button id="apps-open" hidden>Windows apps</button>

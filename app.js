@@ -1,3 +1,4 @@
+import { mountConversation } from './conversation.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { mountClocks } from './clock-panel.mjs';
 import { mountSound } from './sound.mjs';
@@ -248,7 +249,7 @@ function drawStatus() {
     ...getResources(),
     ['Workspace', workspace.name + ' · ' + workspace.layout],
     ['Timer', $('#remaining').textContent + (timer.running ? ' running' : ' stopped')],
-    ['Microphone', ptt.state === 'idle' ? 'Off' : ptt.state],
+    ['Microphone', root.dataset.mic === 'listening' ? 'Listening' : root.dataset.mic === 'requesting' ? 'Requesting' : 'Off'],
     ['Local voices', localVoices(engine).length],
     ['Session', $('#uptime').textContent]
   ];
@@ -476,7 +477,23 @@ if (desktop) {
   addProject('Emberfall ↗', 'Browser RPG', 'https://github.com/Futuxe/rpggame');
 }
 
+const conversation = mountConversation({
+  $, all, openPanel, readDraft, log,
+  snapshot() {
+    focus.tick();
+    return {
+      time: new Date(), timer, space: workspace.name, plan: planner.current(), openTasks: planner.openTasks(),
+      days: focus.days(), series: focus.series, goal: focus.goal, reminders: reminders.list(), resources: getResources()
+    };
+  },
+  destinations: {
+    plan: planner.edit, history: focus.report, rounds: focus.rounds, calendar: calendar.open,
+    status: () => openPanel('system'), reminders: reminders.open, clocks: clocks.open, commands: openLauncher
+  }
+});
+
 const handlers = {
+  ask: conversation.open,
   ...mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, show, log,
     changed: () => document.dispatchEvent(new Event('astral-window-change')) }),
   sound: sound.open,
@@ -493,6 +510,7 @@ const handlers = {
   settings: () => openPanel('preferences'),
   activity: () => openPanel('activity'),
   workspace(name) {
+    if (name !== workspace.name) conversation.reset();
     workspace.select(name);
     storage.save('workspace', workspace.snapshot());
     drawWorkspace();
@@ -531,6 +549,7 @@ for (const button of all('button[data-layout]')) button.addEventListener('click'
 function renderResults() {
   const actions = [
     ['Open dashboard', 'Home', 'open dashboard'],
+    ['Ask Astral', 'Local questions · Alt+A', 'open assistant'],
     ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
     ['Focus sounds', 'Rain, Surf, Drift and Brown noise', 'focus sounds'],
     ['Stop sounds', 'Silence ambient audio', 'stop sound'],
@@ -570,7 +589,7 @@ function renderResults() {
     return;
   }
   const directLabel = {
-    calendar: 'Open calendar', clocks: 'World clocks', answer: exact.value?.result,
+    ask: 'Ask Astral', calendar: 'Open calendar', clocks: 'World clocks', answer: exact.value?.result,
     sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
@@ -657,7 +676,7 @@ document.addEventListener('keydown', event => {
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyC: 'open calendar', KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyA: 'open assistant', KeyC: 'open calendar', KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

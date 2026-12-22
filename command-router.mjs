@@ -1,3 +1,4 @@
+import { questionTopic } from './questions.mjs';
 import { answerFor } from './answers.mjs';
 import { reminderDraft } from './reminders.mjs';
 import { interpret } from './assistant.mjs';
@@ -17,6 +18,11 @@ export function parseCommand(input) {
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['briefing', 'brief me', 'give me a briefing'].includes(command)) return { ok: true, action: 'briefing' };
+  if (['ask', 'ask astral', 'assistant', 'open assistant', 'open chat'].includes(command)) return { ok: true, action: 'ask' };
+  const question = input.trim().replace(/^astral[ ,]+/i, '').match(/^ask (?:astral )?(.+)$/i);
+  if (question) return { ok: true, action: 'ask', value: question[1] };
+  if (command !== 'help' && questionTopic(command)) return { ok: true, action: 'ask', value: input.trim() };
   if (['calendar', 'open calendar', 'agenda', 'show calendar'].includes(command)) return { ok: true, action: 'calendar' };
   if (['world clocks', 'open world clocks', 'world clock', 'clocks'].includes(command)) return { ok: true, action: 'clocks' };
   if (['focus sounds', 'sounds', 'open sounds', 'soundscape'].includes(command)) return { ok: true, action: 'sound' };
@@ -25,7 +31,6 @@ export function parseCommand(input) {
   if (['apps', 'open apps', 'windows apps'].includes(command)) return { ok: true, action: 'apps' };
   const app = command.match(/^(?:open |launch )?(calculator|paint|notepad)$/);
   if (app) return { ok: true, action: 'apps', value: app[1] };
-  if (['briefing', 'brief me', 'give me a briefing'].includes(command)) return { ok: true, action: 'briefing' };
   if (['arrange', 'arrange panels', 'edit layout'].includes(command)) return { ok: true, action: 'arrange' };
   if (['help', 'shortcuts', 'keyboard shortcuts'].includes(command)) return { ok: true, action: 'shortcuts' };
   if (['plan', 'open plan', 'tasks', 'notes'].includes(command)) return { ok: true, action: 'plan' };

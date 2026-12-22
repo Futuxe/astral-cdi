@@ -29,5 +29,7 @@
     <Content Include="..\answers.mjs" Link="web\answers.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\clock-panel.mjs" Link="web\clock-panel.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\calendar.mjs" Link="web\calendar.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\questions.mjs" Link="web\questions.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\conversation.mjs" Link="web\conversation.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

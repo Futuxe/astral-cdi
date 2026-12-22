@@ -210,5 +210,9 @@ export function mountPlanner({ $, workspace, storage, openPanel, log, show }) {
   for (const id of ['#plan-link', '#next-action', '#plan-preview', '#edit-plan']) {
     $(id).addEventListener('click', () => edit());
   }
-  return { edit, display, current: () => summary(planner.get(workspace.name)) };
+  return {
+    edit, display,
+    current: () => summary(planner.get(workspace.name)),
+    openTasks: () => planner.get(workspace.name).tasks.filter(task => !task.done).map(task => task.text)
+  };
 }

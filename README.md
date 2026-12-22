@@ -68,6 +68,12 @@ Press **Alt+N** or choose **Plan**. Each workspace has a private checklist of up
 
 Type `task Check the release` or `note Review the design` in Commands to start a draft. Saving stores plain text in local storage on this device. Avoid sensitive information. The log does not include plan contents. If storage is unavailable, the plan stays in this window until you close it.
 
+## Ask Astral
+
+Press **Alt+A** or choose **Ask Astral** under the sphere. Try “What’s next?”, “What’s on my calendar?”, “What about tomorrow?”, “How much time is left?”, or “How is my PC?”. For a city clock, ask “Time in Tokyo” followed by “And in London?”. Ctrl+K also accepts `ask How did I do this week?`. On Windows you can use the listed voice phrases, for example “Astral, what is next”.
+
+Answers use a built-in English phrase list and local dashboard data. There is no model account, API key or cloud chat. Suggested actions open the matching panel for review. **Read aloud** sends the answer to the local reader for review. Questions never run commands, and notes are excluded from answers. Up to eight exchanges stay in memory until you clear chat, change workspaces, reload or exit.
+
 ## Local assistant
 
 Use the pulse button beside the command palette to open quick actions and live session status. The sound wave button opens Read aloud. The command palette recognizes short English requests, with an optional “Astral” prefix.

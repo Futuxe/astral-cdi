@@ -55,9 +55,12 @@ internal static class Program
         }
         using var engine = new SpeechRecognitionEngine(installed);
         engine.LoadGrammar(VoiceSession.CommandGrammar(installed.Culture));
-        var result = engine.EmulateRecognize("Astral show status");
-        if (!string.Equals(result?.Text, "Astral show status", StringComparison.OrdinalIgnoreCase))
-            throw new Exception("Speech grammar emulation failed");
+        foreach (var phrase in new[] { "Astral show status", "Astral what is next", "Astral how much time is left" })
+        {
+            var result = engine.EmulateRecognize(phrase);
+            if (!string.Equals(result?.Text, phrase, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Speech grammar emulation failed for " + phrase);
+        }
         Console.WriteLine("Passed speech grammar emulation without microphone input.");
     }
 
@@ -134,10 +137,34 @@ internal static class Program
                       check($('#reader').open && $('#speech-text').value.includes('Ship a demo'), 'briefing');
                       check(!$('#speech-text').value.includes('Studio cue'), 'private notes');
                       click('#reader [data-close]');
+                      click('#ask-open');
+                      check($('#assistant').open && $('#ask-space').textContent === 'Studio', 'local assistant');
+                      click('#ask-prompts button');
+                      check($('.ask-reply').textContent.includes('Ship a demo'), 'next answer');
+                      check(!$('#ask-thread').textContent.includes('Studio cue'), 'assistant excludes notes');
+                      click('.ask-links button:last-child');
+                      check($('#reader').open && $('#speech-text').value.includes('Ship a demo'), 'answer into reader');
+                      click('#reader [data-close]');
+                      click('#ask-open');
+                      const question = text => {
+                        $('#ask-query').value = text;
+                        click('#ask-submit');
+                      };
+                      question('Time in New York?');
+                      question('And in Tokyo?');
+                      check($('#ask-thread article:last-child .ask-reply').textContent.includes('Tokyo'), 'follow up');
+                      for (let i=0; i<10; i++) question('2+2');
+                      check($('#ask-thread').childElementCount === 8, 'bounded chat');
+                      click('#ask-clear');
+                      check(!$('#ask-thread').childElementCount, 'clear chat');
+                      question('Show my tasks');
+                      click('#assistant [data-close]');
+                      check(!$('#activity-list').textContent.includes('Ship a demo'), 'private log');
                       click('#finish-next');
                       check($('#plan-stats').textContent === '1 of 1 done', 'task completion');
                       click('[data-space="Focus"]');
                       check($('#plan-stats').textContent === 'No tasks yet', 'workspace privacy');
+                      check(!$('#ask-thread').childElementCount, 'reset chat on workspace switch');
                       check(document.documentElement.dataset.mirror === 'false', 'independent positions');
                       click('[data-space="Studio"]');
                       check(document.documentElement.dataset.layout === 'floating', 'layout');
