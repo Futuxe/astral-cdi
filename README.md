@@ -41,3 +41,4 @@ Run browser-side permission, cancellation, and command routing tests:
 node --check app.js
 node --test tests/*.test.mjs
 ```
+"# astral-cdi" 
