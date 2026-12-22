@@ -7,7 +7,6 @@ const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
 const root = document.documentElement;
 const desktop = location.hostname === 'astral-app.test' && window.chrome?.webview;
-const portfolio = !desktop && location.pathname.startsWith('/astral/');
 const pad = number => String(number).padStart(2, '0');
 const session = performance.now();
 const workspace = createWorkspace();
@@ -21,12 +20,11 @@ const query = $('#launcher-query');
 const results = $('#launcher-results');
 const talk = $('#talk');
 let toastTimer;
-let savedPreferences, defaultTheme;
+let savedPreferences;
 try {
   savedPreferences = localStorage.getItem('astral-preferences');
-  if (portfolio && localStorage.getItem('acwa-theme') === 'sakura') defaultTheme = 'sakura';
 } catch { /* The dashboard works without local storage. */ }
-const preferences = readPreferences(savedPreferences, defaultTheme);
+const preferences = readPreferences(savedPreferences);
 
 function show(message) {
   const toast = $('#toast');
@@ -227,7 +225,6 @@ if (desktop) {
     if (event.data?.type === 'project-scan-result') renderScan(event.data);
   });
 } else {
-  $('#back').hidden = !portfolio;
   $('#project-help').textContent = 'Explore public projects on GitHub. Local folder scanning is available in Astral for Windows.';
   addProject('Astral CDI ↗', 'Windows dashboard', 'https://github.com/Futuxe/astral-cdi');
   addProject('ACWA ↗', 'Portfolio website', 'https://github.com/Futuxe/futuxe.github.io');
