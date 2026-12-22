@@ -1,4 +1,4 @@
-export function mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, log, show }) {
+export function mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, log, show, changed = () => {} }) {
   if (!desktop) return {};
   const send = type => desktop.postMessage({ type });
   const targets = [...all('[data-app]')];
@@ -51,6 +51,7 @@ export function mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio
     log(data.mini ? 'Mini timer opened' : 'Dashboard restored');
     if (data.mini) $('#quiet-toggle').focus();
     else $('#mini-open').focus();
+    changed();
   });
   return { mini, apps };
 }

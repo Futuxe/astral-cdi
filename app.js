@@ -1,3 +1,4 @@
+import { mountReminders } from './reminder-panel.mjs';
 import { mountWindowTools } from './window-tools.mjs';
 import { monitor } from './resources.mjs';
 import { mountFocus } from './focus.mjs';
@@ -360,6 +361,7 @@ function drawWorkspace() {
 
 const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio });
 const { timer } = focus;
+const reminders = mountReminders({ $, storage, openPanel, root, log });
 
 function tick() {
   const now = new Date();
@@ -370,6 +372,7 @@ function tick() {
   const up = Math.floor((performance.now() - session) / 1000);
   $('#uptime').textContent = [Math.floor(up / 3600), Math.floor(up / 60) % 60, up % 60].map(pad).join(':');
   focus.tick();
+  reminders.tick();
   if ($('#system').open) drawStatus();
 }
 
@@ -461,7 +464,9 @@ if (desktop) {
 }
 
 const handlers = {
-  ...mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, show, log }),
+  ...mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, show, log,
+    changed: () => document.dispatchEvent(new Event('astral-window-change')) }),
+  reminders: reminders.open,
   plan: planner.edit,
   arrange: () => openPanel('arrange'),
   shortcuts: () => openPanel('shortcuts'),
@@ -508,6 +513,7 @@ function renderResults() {
   const actions = [
     ['Open dashboard', 'Home', 'open dashboard'],
     ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
+    ['Open reminders', 'One-time and daily alerts', 'reminders'],
     ['System status', 'PC info and quick actions', 'status'],
     ['Give me a briefing', 'Time, next task and focus progress', 'briefing'],
     ['Read aloud', 'Local voice', 'open reader'],
@@ -536,6 +542,7 @@ function renderResults() {
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
   const directLabel = {
+    reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
     quiet: 'Open focus view', history: 'Focus history',
     arrange: 'Arrange panels', shortcuts: 'Keyboard shortcuts',
@@ -546,7 +553,7 @@ function renderResults() {
     dashboard: 'Open dashboard', activity: 'Open activity', projects: 'Open projects',
     settings: 'Open settings', timer: 'Focus timer'
   };
-  const choices = direct ? [[directLabel[exact.action], exact.action === 'reader' ? 'Local voice' : exact.action === 'plan' ? 'Review draft' : query.value, query.value]] : actions;
+  const choices = direct ? [[directLabel[exact.action], exact.action === 'reader' ? 'Local voice' : ['plan', 'reminders'].includes(exact.action) ? 'Review draft' : query.value, query.value]] : actions;
   for (const [title, detail, command] of choices) {
     const words = [title, detail, command].join(' ').toLowerCase();
     if (!direct && !terms.every(term => words.includes(term))) continue;
@@ -606,11 +613,11 @@ document.addEventListener('keydown', event => {
     if (event.key === 'Escape') focus.quiet(false);
     return;
   }
-  if ($('#planner').open) return;
+  if ($('#planner').open || $('#reminders').open) return;
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

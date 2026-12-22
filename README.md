@@ -24,6 +24,12 @@ Press **Alt+M** or use the mini-window icon on the timer. The small timer shares
 
 Type `open apps` in Commands or choose **Windows apps** in System status. The chooser supports Calculator, Notepad, and Paint. Typing an app name selects it in the chooser. Choose the app and confirm the Windows prompt to launch it. No files or arguments are passed. If an app is missing, Astral reports that and leaves the system unchanged.
 
+## Reminders
+
+Press **Alt+R** or choose the bell beside the clock. Try `remind me in 15 minutes to stretch`, `remind me tomorrow at 09:00 to check the build`, or `remind me daily at 18:30 to review tasks`. Review the local date and time, then add the reminder. Reminder text is never run as a command.
+
+Astral stores up to 32 reminders locally. Due items appear while Astral is open, including in the mini timer. A missed reminder waits for the next launch. Mark a daily item done to schedule the next occurrence. Snoozing adds five minutes without moving its daily time. Stop a series with **Stop daily**. Undo reverses the last change during the session.
+
 ## Time and system status
 
 The current timer survives a restart. A running timer uses its original end time and a paused one keeps its remaining time. Astral credits completed timers to the day they ended, including one that finished while the app was closed. It keeps seven days of totals on this device. Nothing runs in the background when the app is closed.

@@ -153,6 +153,19 @@ internal static class Program
                       document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
                       check($('#shortcuts').open, 'shortcuts');
                       click('#shortcuts [data-close]');
+                      click('#search');
+                      $('#launcher-query').value = 'Remind me in 15 minutes to Verify timer';
+                      $('#launcher-query').dispatchEvent(new Event('input'));
+                      click('#launcher-results button');
+                      check($('#reminders').open && $('#reminder-text').value === 'Verify timer', 'reminder preview');
+                      check(!$('#reminder-list').children.length, 'reminder created without review');
+                      click('#reminder-save');
+                      check($('#reminder-list').children.length === 1, 'save reminder');
+                      click('#reminder-list li button:last-child');
+                      check(!$('#reminder-list').children.length, 'remove reminder');
+                      click('#undo-reminder');
+                      check($('#reminder-list').children.length === 1, 'undo reminder');
+                      click('#reminders [data-close]');
                       click('#quiet-enter');
                       check(!$('#quiet-controls').hidden && getComputedStyle($('header')).display === 'none', 'focus mode');
                       click('#quiet-exit');
@@ -201,6 +214,15 @@ internal static class Program
                   })()
                   """);
                 Console.WriteLine("Restored plan, theme, timer, Windows metrics " + resumed);
+                var reminder = await view.ExecuteScriptAsync("""
+                  (() => {
+                    document.querySelector('#reminder-open').click();
+                    const item = document.querySelector('#reminder-list strong')?.textContent;
+                    document.querySelector('#reminders [data-close]').click();
+                    return item;
+                  })()
+                  """);
+                if (reminder != "\"Verify timer\"") throw new Exception("Reminder recovery failed");
                 if (!resumed.StartsWith("[\"Studio cue\",\"sakura\",\"17:00\",false,") || !resumed.Contains('%'))
                     throw new Exception("Session recovery or Windows metrics failed");
 

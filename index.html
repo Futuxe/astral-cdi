@@ -17,6 +17,7 @@
     <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
     <symbol id="mini" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 11h7v6h-7z" fill="currentColor"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7zm5 10q2 3 4 0M12 1v2"/></symbol>
     <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.4-2.1 1.2-2.5-.5-2 3.5L4.5 11v2l-1.8 2.4 2 3.5 2.5-.5 2.1 1.2L10 22h4l.7-2.4 2.1-1.2 2.5.5 2-3.5-1.8-2.4v-2l1.8-2.4-2-3.5-2.5.5-2.1-1.2L14 2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
     <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
     <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
@@ -59,7 +60,10 @@
     <div class="stage">
       <div class="stack left">
         <section class="panel time">
-          <h2><svg><use href="#clock-icon"/></svg>Local time<span class="slashes"></span></h2>
+          <div class="timer-head">
+            <h2><svg><use href="#clock-icon"/></svg>Local time</h2>
+            <button id="reminder-open" aria-label="Reminders" title="Reminders"><svg><use href="#bell"/></svg><span id="reminder-count"></span></button>
+          </div>
           <div class="readout"><time id="clock">--:--</time><span id="seconds">--</span></div>
           <div id="date"></div>
           <div class="ruler" aria-hidden="true"></div>
@@ -84,6 +88,7 @@
 
       <section class="center" aria-label="Astral voice interface">
         <div class="instrument">
+          <button id="mini-due" hidden></button>
           <canvas id="core" width="600" height="600" aria-hidden="true"></canvas>
         </div>
         <div id="quiet-controls" hidden>
@@ -202,6 +207,7 @@
       <dt>Arrange panels</dt><dd>Alt + L</dd>
       <dt>Focus view</dt><dd>Alt + F</dd>
       <dt id="mini-shortcut" hidden>Mini timer</dt><dd id="mini-key" hidden>Alt + M</dd>
+      <dt>Reminders</dt><dd>Alt + R</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
       <dt>Keyboard shortcuts</dt><dd>?</dd>
@@ -241,6 +247,24 @@
     <p>↑ ↓ Navigate &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to close</p>
     <button class="text" data-panel="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
   </dialog>
+  <button id="reminder-alert" hidden><svg><use href="#bell"/></svg><span id="due-count" role="status"></span> · Review</button>
+  <dialog id="reminders" aria-labelledby="reminders-title">
+    <div class="heading"><h2 id="reminders-title">Reminders</h2><button data-close>Close</button></div>
+    <input id="reminder-text" type="text" maxlength="120" placeholder="What should I remember?" aria-label="Reminder text" autocomplete="off">
+    <div class="reminder-schedule">
+      <input id="reminder-time" type="datetime-local" step="1" aria-label="Local date and time">
+      <label>Daily<input id="reminder-daily" type="checkbox"></label>
+    </div>
+    <div class="reminder-actions">
+      <button id="reminder-save" class="primary">Add reminder</button>
+      <button id="reminder-reset" class="text" hidden>Cancel edit</button>
+      <button id="undo-reminder" class="text" hidden>Undo</button>
+      <small id="reminder-total"></small>
+    </div>
+    <p id="reminder-feedback" role="status"></p>
+    <ul id="reminder-list"></ul>
+    <p>Alerts appear inside Astral. Missed reminders wait until your next visit. Try “remind me in 15 minutes to stretch” in Commands.</p>
+  </dialog>
   <dialog id="apps" aria-labelledby="apps-title">
     <div class="heading"><h2 id="apps-title">Windows apps</h2><button data-close>Close</button></div>
     <div class="launch-list">
@@ -257,6 +281,7 @@
     <div class="quick-grid">
       <button data-panel="reader">Read aloud</button><button data-panel="projects">Projects</button>
       <button data-panel="activity">Activity log</button><button data-panel="preferences">Settings</button>
+      <button id="quick-reminders">Reminders</button>
       <button id="apps-open" hidden>Windows apps</button>
       <button id="console-shortcut">Commands</button><button id="refresh-status">Refresh status</button>
     </div>

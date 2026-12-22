@@ -23,5 +23,7 @@
     <Content Include="..\focus.mjs" Link="web\focus.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\resources.mjs" Link="web\resources.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\window-tools.mjs" Link="web\window-tools.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\reminders.mjs" Link="web\reminders.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\reminder-panel.mjs" Link="web\reminder-panel.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+import { reminderDraft } from './reminders.mjs';
 import { interpret } from './assistant.mjs';
 
 const workspaces = new Map([['focus', 'Focus'], ['studio', 'Studio'], ['rest', 'Rest'], ['notes', 'Notes']]);
@@ -5,6 +6,8 @@ const layouts = new Map([['tiled', 'Tiled'], ['floating', 'Floating']]);
 
 export function parseCommand(input) {
   if (typeof input !== 'string' || input.length > 80) return { ok: false, error: 'invalid_input' };
+  const reminder = reminderDraft(input);
+  if (reminder) return { ok: true, action: 'reminders', value: reminder };
   const draft = input.trim().match(/^(?:astral[, ]+)?(task|note)\s+(.+)$/i);
   if (draft) return { ok: true, action: 'plan', value: { [draft[1].toLowerCase() === 'task' ? 'task' : 'line']: draft[2] } };
   const intent = interpret(input);
