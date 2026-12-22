@@ -262,6 +262,7 @@ internal static class Program
                 var savedHeight = window.ActualHeight;
                 await view.ExecuteScriptAsync("document.querySelector('#mini-open').click()");
                 await WaitFor(view, "document.documentElement.dataset.mini === 'on' && innerWidth < 450");
+                await WaitFor(view, "document.querySelector('#core').width <= 360 && document.querySelector('#core').width > 1");
                 if (!window.Topmost) throw new Exception("Mini timer was not pinned");
                 var mini = await view.ExecuteScriptAsync("""
                   document.querySelector('#quiet-time').textContent === '17:00' &&

@@ -220,14 +220,40 @@ export function drawCore(ctx, t, theme, level, efficient = false) {
   ctx.restore();
 }
 
+// The outer ring shows remaining time. It is independent of the microphone
+// level and the animation clock, including when motion is disabled.
+export function drawTimerTrack(ctx, theme, track) {
+  if (!track || !Number.isFinite(track.fraction)) return;
+  const [ice, blue, , gold, white] = themes[theme];
+  const color = track.paused ? gold : track.rest ? blue : ice;
+  const start = -PI / 2;
+  const end = start + tau * Math.max(0, Math.min(1, track.fraction));
+  const radius = 293;
+  const step = tau * radius / 60;
+  ctx.save();
+  ctx.setLineDash([step - 5, 5]);
+  arc(ctx, radius, start, start + tau, ice, 0.13, 4);
+  arc(ctx, radius, start, end, color, 0.92, 4);
+  ctx.setLineDash([]);
+  arc(ctx, radius, start, end, color, 0.13, 10);
+  const x = radius * cos(end), y = radius * sin(end);
+  light(ctx, x, y, 14, color, 0.96);
+  light(ctx, x, y, 6, white, 1);
+  ctx.restore();
+}
+
 export function mountCore(canvas, getLevel) {
   const context = canvas.getContext('2d');
-  if (!context) return () => {};
+  if (!context) return { appearance() {}, countdown() {}, covered() {} };
   const scale = document.createElement('canvas');
-  let frameId, last = -Infinity, time = 0, theme, motion, efficient = false, visible = true;
+  const scaleContext = scale.getContext('2d');
+  let frameId, last = -Infinity, time = 0, theme, motion, economy = false, visible = true;
+  let compact = false, obscured = false, track = null;
   function paint(now) {
-    if (motion && visible && !document.hidden) frameId = requestAnimationFrame(paint);
-    const fps = efficient ? 15 : 30;
+    if (!theme || !visible || document.hidden) return;
+    if (motion && !obscured) frameId = requestAnimationFrame(paint);
+    const efficient = economy || compact;
+    const fps = compact ? 12 : efficient ? 15 : 30;
     if (now - last < 1000 / fps - 1) return;
     if (motion) time += Math.min(100, now - last) / 1000;
     last = now;
@@ -237,6 +263,7 @@ export function mountCore(canvas, getLevel) {
     context.translate(canvas.width / 2, canvas.height / 2);
     context.scale(canvas.width / 600, canvas.height / 600);
     drawCore(context, time, theme, motion ? getLevel() : 0, efficient);
+    drawTimerTrack(context, theme, track);
     context.restore();
   }
   function refresh() {
@@ -246,20 +273,34 @@ export function mountCore(canvas, getLevel) {
     paint(performance.now());
   }
   function resize() {
-    const width = Math.max(1, Math.min(efficient ? 540 : 1080, Math.round(canvas.clientWidth * devicePixelRatio)));
+    if (!theme) return;
+    compact = canvas.clientWidth < 220;
+    const limit = compact ? 360 : economy ? 540 : 1080;
+    const width = Math.max(1, Math.min(limit, Math.round(canvas.clientWidth * devicePixelRatio)));
     canvas.width = canvas.height = scale.width = scale.height = width;
-    const ctx = scale.getContext('2d');
-    ctx.setTransform(width / 600, 0, 0, width / 600, width / 2, width / 2);
-    drawScale(ctx, theme);
+    scaleContext.setTransform(width / 600, 0, 0, width / 600, width / 2, width / 2);
+    drawScale(scaleContext, theme);
     refresh();
   }
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; refresh(); }).observe(canvas);
   document.addEventListener('visibilitychange', refresh);
-  return (palette, animate, lowPower = false) => {
-    theme = palette;
-    efficient = lowPower;
-    motion = animate;
-    resize();
+  return {
+    appearance(palette, animate, lowPower = false) {
+      theme = palette;
+      economy = lowPower;
+      motion = animate;
+      resize();
+    },
+    countdown(value) {
+      track = value;
+      if (theme && !motion && !obscured) refresh();
+    },
+    covered(open) {
+      if (obscured === open) return;
+      obscured = open;
+      if (open) cancelAnimationFrame(frameId);
+      else refresh();
+    }
   };
 }

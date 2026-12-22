@@ -32,7 +32,7 @@ const workspace = createWorkspace(storage.load('workspace'));
 
 const meter = createMeter(window.AudioContext);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const setCore = mountCore($('#core'), () => voice.level || meter.level());
+const core = mountCore($('#core'), () => voice.level || meter.level());
 const dateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'long', day: 'numeric' });
 const palette = $('#launcher');
 const query = $('#launcher-query');
@@ -73,7 +73,7 @@ function log(message) {
 function updateMotion() {
   const animate = ['on', 'eco'].includes(preferences.motion) || (preferences.motion === 'system' && !motion.matches);
   if (!animate && ptt.state !== 'idle') cancelAudio();
-  setCore(preferences.theme, animate, preferences.motion === 'eco');
+  core.appearance(preferences.theme, animate, preferences.motion === 'eco');
 }
 function updatePreferences() {
   root.dataset.theme = preferences.theme;
@@ -312,9 +312,11 @@ function openPanel(id) {
   if (id === 'arrange') previewLayout(workspace.positions);
   if (id === 'reader') refreshVoices();
   panel.showModal();
+  core.covered(true);
   if (id === 'preferences') log('Settings opened');
   if (id === 'projects') log('Projects opened');
 }
+for (const dialog of all('dialog')) dialog.addEventListener('close', () => core.covered(Boolean($('dialog[open]'))));
 for (const button of all('[data-panel]')) button.addEventListener('click', () => openPanel(button.dataset.panel));
 for (const button of all('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 
@@ -365,7 +367,7 @@ function drawWorkspace() {
   }
 }
 
-const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete: sound.onComplete });
+const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete: sound.onComplete, onDraw: core.countdown });
 const { timer } = focus;
 const clocks = mountClocks({ $, openPanel, storage, log });
 const reminders = mountReminders({ $, storage, openPanel, root, log, chime: sound.chime });

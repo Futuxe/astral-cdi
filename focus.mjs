@@ -101,7 +101,7 @@ export function createFocus(raw, now = Date.now) {
   };
 }
 
-export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete }) {
+export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete, onDraw }) {
   const focus = createFocus(storage.load('focus'));
   const { timer } = focus;
   const root = document.documentElement;
@@ -151,22 +151,26 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
   function draw() {
     const series = focus.series;
     const phase = series ? (series.phase === 'rest' ? 'Break ' : 'Focus ') + series.round + '/' + series.total : '';
-    const seconds = Math.ceil(timer.remaining / 1000);
+    const remaining = timer.remaining;
+    const seconds = Math.ceil(remaining / 1000);
     const total = timer.minutes * 60;
     const time = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
-    const action = timer.running ? 'Pause' : seconds && seconds < total ? 'Resume' : 'Start';
+    const started = remaining > 0 && remaining < total * 1000;
+    const action = timer.running ? 'Pause' : started ? 'Resume' : 'Start';
+    onDraw?.(seconds && (timer.running || started || series) ?
+      { fraction: seconds / total, paused: !timer.running, rest: series?.phase === 'rest' } : null);
     $('#remaining').textContent = $('#quiet-time').textContent = time;
     $('#progress').setAttribute('stroke-dashoffset', 100 * (1 - seconds / total));
     $('#run-timer span').textContent = $('#quiet-toggle').textContent = action;
     $('#run-timer use').setAttribute('href', timer.running ? '#pause' : '#play');
-    $('#current-session').textContent = (phase ? phase + ' · ' : '') + timer.minutes + ' min · ' + (timer.running ? 'Running' : !seconds ? 'Complete' : seconds < total ? 'Paused' : 'Ready');
+    $('#current-session').textContent = (phase ? phase + ' · ' : '') + timer.minutes + ' min · ' + (timer.running ? 'Running' : !seconds ? 'Complete' : started ? 'Paused' : 'Ready');
     $('#custom-minutes').disabled = $('#custom-start').disabled = timer.running || Boolean(series);
     $('#reset-label').textContent = series ? 'End' : 'Reset';
     $('#reset-timer').title = series ? 'End rounds and reset the timer' : 'Reset timer';
     $('#round-open').textContent = series ? 'Manage focus rounds' : 'Set up focus rounds';
     if ($('#rounds').open) drawRounds();
     $('#quiet-progress').value = seconds / total;
-    $('#quiet-caption').textContent = phase || (timer.running ? 'Focus in progress' : !seconds ? 'Session complete' : seconds < total ? 'Session paused' : 'Ready to focus');
+    $('#quiet-caption').textContent = phase || (timer.running ? 'Focus in progress' : !seconds ? 'Session complete' : started ? 'Session paused' : 'Ready to focus');
     $('#timer-title').textContent = phase || (!seconds ? 'Time’s up' : 'Focus timer');
     document.title = timer.running ? time + ' · Astral' : title;
     for (const button of all('[data-minutes]')) {

@@ -18,6 +18,8 @@ For a quick tour, press Ctrl+K, enter `task Review my build`, save the plan, the
 - Open **Settings** to choose Ion blue, Sakura, Ember, or Violet, reduce rendering cost with Economy (15 FPS), disable motion with Still, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
 - The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning, or choose **Cancel scan** while the background check runs. Filter results by name or type. Cancelling leaves the last successful results in place. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
 
+The segmented ring around the sphere shows the fraction of time remaining. Its color changes when paused or on a break. The numeric timer remains available with any theme. Astral suspends the sphere animation under dialogs and caps it at 12 FPS on compact displays below 220 CSS pixels. Still mode keeps the countdown accurate with motion off.
+
 ## Windows controls
 
 Press **Alt+M** or use the mini-window icon on the timer. The small timer shares the current session and stays above other windows. Use **Unpin** to let other windows cover it. Press **Escape** or select **Restore** to bring back the previous size and position. Closing the window exits Astral.
