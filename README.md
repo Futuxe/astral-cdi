@@ -1,44 +1,55 @@
-# Astral
+# Astral CDI
 
-Astral is a Windows desktop environment prototype intended to run as a regular user application alongside Explorer, not replace Windows or its shell.
+[Try the dashboard in your browser](https://www.acwa.pl/astral/) · [Portfolio](https://www.acwa.pl/#tools)
 
-## Stack
+Astral runs alongside Explorer as a regular Windows app. The web demo and desktop app share the same HTML, CSS, JavaScript modules, and Canvas renderer. The Windows host uses WPF on .NET 10 and Microsoft.Web.WebView2 1.0.4402.50. The dashboard has no package dependencies or build step.
 
-- Dashboard: dependency-free HTML, CSS, and vanilla JavaScript modules.
-- Desktop host: WPF on .NET 10 with Microsoft WebView2.
-- WebView2 package: Microsoft.Web.WebView2 1.0.4402.50. The package is declared in desktop/Astral.Desktop.csproj and restored from NuGet.org.
-- No build step is needed for the browser preview. Open index.html in a modern browser.
+## Dashboard
 
-## Milestones
+- Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run.
+- Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout during this session. These controls affect Astral panels only.
+- Start a 5, 25, or 50 minute focus timer. Pause to switch durations or reset at any time. The activity panel keeps the last 50 events in memory.
+- Open **Settings** to choose Ion blue or Sakura, disable sphere motion, or turn off the Space shortcut. The default motion setting follows the device. Only these preferences are stored locally under `astral-preferences`. The portfolio demo initially follows the portfolio’s Sakura setting.
+- The web demo lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
 
-- Milestones 1-2: Sakura dashboard, local command palette, workspace selector, and visual layout preview.
-- Milestone 3: Optional click-to-start push-to-talk capture with visible state and cancellation.
-- Milestone 5: Allowlisted local command routing and visible session activity log.
-- Desktop host: WPF shell loads the dashboard from app-bundled files through a restricted WebView2 virtual host.
+## Microphone and permissions
 
-## Current behavior and limits
+Click **Push to talk** or press **Space** with the dashboard background focused. The microphone is optional. The desktop app asks for permission on each request. In a browser, permission is managed in site settings and capture requires HTTPS or localhost.
 
-- Ctrl+K opens built-in Astral actions; Escape closes the palette. Commands are limited to dashboard, four workspaces, and tiled/floating previews. Input is validated and never interpreted as a shell command or file path.
-- The Projects shelf is available in the Windows desktop host. After you choose a folder, Astral checks that folder and up to 500 immediate subfolders for common project marker files. It reads names and file metadata only, does not traverse deeper or follow child junctions, and keeps results in the current dashboard session. Cancel the folder picker to stop without scanning. Browser preview does not access the file system.
-- Recent dashboard and microphone actions appear in an in-memory session log, which clears on reload.
-- Push-to-talk asks for microphone permission only after the user activates it. The desktop host asks again for each microphone request and does not save that permission. Captured audio remains in memory and is discarded when stopped or cancelled. No audio is sent or saved. Speech transcription and command processing are not implemented.
-- Local wake-word detection is not available in this stack. Astral does not use cloud transcription or continuous listening.
-- Native app launching, general file search, and Windows window management are placeholders. The preview does not inspect or control Windows.
-- Explorer remains the normal Windows desktop. Astral adds no startup entry or Windows settings changes.
-- The desktop host requires the Microsoft Edge WebView2 Runtime. If it is unavailable, Astral shows a recovery message and can be closed to return to the Windows desktop.
+The sphere responds to local audio levels when Web Audio and motion are enabled. Stop, cancel with Escape, switch panels, or hide the page to release the input. Audio is discarded and never uploaded. Astral does not transcribe speech, run spoken commands, or listen for a wake word. The palette remains available without microphone access.
+
+No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To undo the dashboard update, revert its commit and rebuild the host. Clear the app's site data to remove preferences if desired.
 
 ## Run and test
 
-With the NuGet feed reachable, restore and run the WPF host:
+For the browser preview, serve the repository root over HTTP so the browser can load modules. With Python available, run this command and visit [localhost](http://127.0.0.1:8000/).
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+On Windows with the .NET 10 SDK, WebView2 Runtime, and NuGet.org access, run the desktop host from the repository root.
 
 ```powershell
 dotnet restore desktop/Astral.Desktop.csproj --configfile NuGet.Config
 dotnet run --project desktop/Astral.Desktop.csproj --no-restore
 ```
-Run browser-side permission, cancellation, and command routing tests:
 
-```powershell
+Run the JavaScript checks with Node.js 22.7 or later.
+
+```sh
 node --check app.js
 node --test tests/*.test.mjs
 ```
-"# astral-cdi" 
+
+## Portfolio release
+
+The Tools page hosts a static copy at `/astral/`. To refresh it, use sibling checkouts of both repositories and run the following from the Astral root. The same manifest supplies the WPF bundle. The portfolio also uses `core.mjs` to draw the animated cover without activating the microphone.
+
+```powershell
+[xml]$project = Get-Content -Raw desktop/Astral.Desktop.csproj
+foreach ($asset in $project.Project.ItemGroup.Content) {
+    $file = Split-Path $asset.Include -Leaf
+    Copy-Item -LiteralPath $file -Destination ../futuxe.github.io/astral/
+}
+```

@@ -1,0 +1,94 @@
+export const spaces = ['Focus', 'Studio', 'Rest', 'Notes'];
+export const durations = [5, 25, 50];
+
+export function createWorkspace() {
+  const layouts = new Map(spaces.map(name => [name, 'Tiled']));
+  let current = spaces[0];
+  return {
+    get name() { return current; },
+    get layout() { return layouts.get(current); },
+    select(name) {
+      if (!layouts.has(name)) throw new RangeError('workspace');
+      current = name;
+    },
+    setLayout(layout) {
+      if (!['Tiled', 'Floating'].includes(layout)) throw new RangeError('layout');
+      layouts.set(current, layout);
+    }
+  };
+}
+
+// A deadline keeps the timer accurate when the browser throttles background tabs.
+export function createTimer(now = Date.now) {
+  let duration = 25 * 60000;
+  let left = duration;
+  let deadline = null;
+  return {
+    get minutes() { return duration / 60000; },
+    get running() { return deadline !== null; },
+    get remaining() { return deadline === null ? left : Math.max(0, deadline - now()); },
+    start() {
+      if (!this.running) deadline = now() + (left || duration);
+    },
+    pause() {
+      left = this.remaining;
+      deadline = null;
+    },
+    reset(minutes = this.minutes) {
+      if (!durations.includes(minutes)) throw new RangeError('duration');
+      left = duration = minutes * 60000;
+      deadline = null;
+    },
+    finishIfDue() {
+      if (!this.running || this.remaining > 0) return false;
+      this.pause();
+      return true;
+    }
+  };
+}
+
+export function readPreferences(raw, defaultTheme = 'ion') {
+  let saved;
+  try { saved = JSON.parse(raw); } catch { /* Use defaults if storage is unavailable or invalid. */ }
+  return {
+    theme: ['ion', 'sakura'].includes(saved?.theme) ? saved.theme : defaultTheme,
+    motion: ['system', 'on', 'off'].includes(saved?.motion) ? saved.motion : 'system',
+    shortcut: saved?.shortcut !== false
+  };
+}
+
+export function createMeter(AudioContext) {
+  let context, analyser, source, samples, last = 0;
+  function close() {
+    source?.disconnect();
+    analyser?.disconnect();
+    context?.close().catch(() => {});
+    context = source = analyser = samples = null;
+    last = 0;
+  }
+  return {
+    close,
+    open(stream) {
+      close();
+      if (!AudioContext) return;
+      try {
+        context = new AudioContext();
+        source = context.createMediaStreamSource(stream);
+        analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        samples = new Float32Array(analyser.fftSize);
+        source.connect(analyser);
+        // No connection to the speakers and no audio buffer is retained after stop.
+        context.resume().catch(() => {});
+      } catch { close(); }
+    },
+    level() {
+      if (!analyser) return 0;
+      analyser.getFloatTimeDomainData(samples);
+      let energy = 0;
+      for (const sample of samples) energy += sample * sample;
+      last = Math.max(last * 0.84, Math.min(1, Math.sqrt(energy / samples.length) * 7));
+      return last;
+    }
+  };
+}

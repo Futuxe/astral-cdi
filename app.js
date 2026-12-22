@@ -1,17 +1,367 @@
 import { createPushToTalk } from './ptt.mjs';
 import { dispatchCommand } from './command-router.mjs';
+import { mountCore } from './core.mjs';
+import { createMeter, createTimer, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
 
-const clock=document.querySelector('#clock'),date=document.querySelector('#date'),toast=document.querySelector('#toast'),launcher=document.querySelector('#launcher'),query=document.querySelector('#launcher-query'),results=document.querySelector('#launcher-results'),talk=document.querySelector('#talk'),cancel=document.querySelector('#voice-cancel'),voiceState=document.querySelector('#voice-state'),voiceDot=document.querySelector('#voice-dot'),activityList=document.querySelector('#activity-list'),projectList=document.querySelector('#project-list');let timer;const spaces=['Focus','Studio','Rest','Notes'];
-const actions=[{title:'Open dashboard',detail:'Astral home',command:'open dashboard'},...spaces.map(name=>({title:'Switch to '+name,detail:'Workspace',command:'workspace '+name})),{title:'Use tiled layout',detail:'Dashboard preview',command:'layout tiled'},{title:'Use floating layout',detail:'Dashboard preview',command:'layout floating'},{title:'Scan for projects',detail:'Choose a local folder',command:'scan projects'}];
-const handlers={dashboard:()=>document.querySelector('#home').scrollIntoView(),workspace:setWorkspace,layout:setLayout,scanProjects:requestProjectScan};
-function recordAction(message){if(activityList.children.length===1&&activityList.firstElementChild.textContent==='No actions yet.')activityList.replaceChildren();const row=document.createElement('li'),time=document.createElement('time');time.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());row.append(time,document.createTextNode(message));activityList.prepend(row);while(activityList.children.length>8)activityList.lastElementChild.remove()}
-const ptt=createPushToTalk({mediaDevices:navigator.mediaDevices,Recorder:window.MediaRecorder,onState(state){voiceState.textContent=state==='requesting'?'Requesting microphone permission':state==='listening'?'Listening - press Stop to finish':'Microphone off';voiceDot.classList.toggle('listening',state==='listening');document.querySelector('.orb').classList.toggle('listening',state==='listening');document.querySelector('#orb-state').textContent=state==='listening'?'LISTENING':state==='requesting'?'MIC CHECK':'STANDBY';talk.textContent=state==='listening'?'Stop capture':'Start push to talk';talk.disabled=state==='requesting';cancel.hidden=state==='idle';if(state==='requesting')recordAction('Microphone permission requested');if(state==='listening')recordAction('Push-to-talk capture started');},onError(error){recordAction('Push-to-talk unavailable');show(error?.name==='NotAllowedError'?'Microphone permission was denied. Astral remains usable.':'Microphone capture is unavailable in this browser.');},onComplete(){recordAction('Capture stopped and discarded');show('Capture stopped and discarded. Speech processing is not available yet.');}});
-function tick(){const now=new Date();clock.textContent=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'}).format(now);date.textContent=new Intl.DateTimeFormat(undefined,{weekday:'long',month:'long',day:'numeric'}).format(now).toUpperCase()}
-function show(message){toast.textContent=message;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2500)}
-function requestProjectScan(){if(!window.chrome?.webview){show('Project scanning is available in the Windows desktop app.');return}recordAction('Project folder picker opened');window.chrome.webview.postMessage({type:'scan-projects'})}
-function renderProjectScan(message){if(message.status==='cancelled'){recordAction('Project folder selection cancelled');return}if(message.status!=='complete'||!Array.isArray(message.projects)){recordAction('Project folder scan failed');show(message.message||'That folder could not be scanned.');return}projectList.replaceChildren();if(message.projects.length===0){const empty=document.createElement('li');empty.className='project-empty';empty.textContent='No common project files found in this folder or its immediate subfolders.';projectList.append(empty)}else for(const project of message.projects){const item=document.createElement('li');item.className='project-entry';const name=document.createElement('strong'),path=document.createElement('span');name.textContent=project.name;path.textContent=[project.kind,project.path].filter(Boolean).join(' · ');item.append(name,path);projectList.append(item)}const count=message.projects.length,summary=`Checked ${message.folder||'selected folder'} and immediate subfolders. Found ${count} project${count===1?'':'s'}.${message.message?' '+message.message:''}`;document.querySelector('#project-help').textContent=summary;recordAction(`Project scan found ${count} project${count===1?'':'s'}`);show(count?`Found ${count} project${count===1?'':'s'}.`:'No project files found.');}
-function setWorkspace(name){const index=spaces.indexOf(name);if(index<0)return;document.querySelector('#workspace-name').textContent=name;document.querySelector('#workspace-number').textContent=String(index+1).padStart(2,'0');document.querySelectorAll('[data-space]').forEach(button=>{const active=button.dataset.space===name;button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active))})}
-function setLayout(name){document.querySelector('#layout-label').textContent=name;document.querySelector('.cards').dataset.layout=name.toLowerCase();show(name+' layout preview selected.')}
-function renderResults(){const term=query.value.trim().toLowerCase(),matches=actions.filter(item=>(item.title+' '+item.detail).toLowerCase().includes(term));results.replaceChildren();if(!matches.length){const empty=document.createElement('p');empty.className='empty-result';empty.textContent='No matching Astral actions.';results.append(empty);return}for(const item of matches){const button=document.createElement('button');button.className='result';button.type='button';const title=document.createElement('strong'),detail=document.createElement('span');title.textContent=item.title;detail.textContent=item.detail;button.append(title,detail);button.addEventListener('click',()=>{const result=dispatchCommand(item.command,handlers);launcher.close();if(result.ok){recordAction(item.title);show(item.title+' selected.')}else show('That Astral action could not be completed.')});results.append(button)}}
-function openLauncher(){launcher.showModal();query.value='';renderResults();query.focus()}
-tick();setInterval(tick,30000);talk.addEventListener('click',()=>ptt.state==='listening'?ptt.stop():ptt.start());cancel.addEventListener('click',()=>{ptt.stop(true);recordAction('Push-to-talk capture cancelled')});document.querySelector('#search').addEventListener('click',openLauncher);document.querySelector('#project-scan').addEventListener('click',requestProjectScan);window.chrome?.webview?.addEventListener('message',event=>{if(event.data?.type==='project-scan-result')renderProjectScan(event.data)});document.querySelector('#settings').addEventListener('click',()=>{recordAction('Settings opened');show('Settings are planned for a later milestone.')});document.querySelector('#close-launcher').addEventListener('click',()=>launcher.close());document.querySelector('#layout-toggle').addEventListener('click',()=>{const next=document.querySelector('#layout-label').textContent==='Tiled'?'Floating':'Tiled';setLayout(next);recordAction(next+' layout preview selected')});document.querySelectorAll('[data-space]').forEach(button=>button.addEventListener('click',()=>{setWorkspace(button.dataset.space);recordAction('Workspace changed to '+button.dataset.space)}));query.addEventListener('input',renderResults);query.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();results.querySelector('.result')?.focus()}if(event.key==='Enter'){results.querySelector('.result')?.click()}});results.addEventListener('keydown',event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;const buttons=Array.from(results.querySelectorAll('.result')),index=buttons.indexOf(document.activeElement);if(!buttons.length)return;event.preventDefault();if(event.key==='Home')buttons[0].focus();else if(event.key==='End')buttons[buttons.length-1].focus();else if(event.key==='ArrowDown')buttons[Math.min(index+1,buttons.length-1)].focus();else if(index<=0)query.focus();else buttons[index-1].focus()});document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();if(!launcher.open)openLauncher()}if(event.code==='Space'&&!launcher.open&&!['INPUT','TEXTAREA','BUTTON'].includes(document.activeElement.tagName)){event.preventDefault();talk.click()}if(event.key==='Escape'&&ptt.state!=='idle'){ptt.stop(true);recordAction('Push-to-talk capture cancelled')}});
+const $ = selector => document.querySelector(selector);
+const all = selector => document.querySelectorAll(selector);
+const root = document.documentElement;
+const desktop = location.hostname === 'astral-app.test' && window.chrome?.webview;
+const portfolio = !desktop && location.pathname.startsWith('/astral/');
+const pad = number => String(number).padStart(2, '0');
+const session = performance.now();
+const workspace = createWorkspace();
+const timer = createTimer();
+const meter = createMeter(window.AudioContext);
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const setCore = mountCore($('#core'), meter.level);
+const dateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'long', day: 'numeric' });
+const palette = $('#launcher');
+const query = $('#launcher-query');
+const results = $('#launcher-results');
+const talk = $('#talk');
+let toastTimer;
+let savedPreferences, defaultTheme;
+try {
+  savedPreferences = localStorage.getItem('astral-preferences');
+  if (portfolio && localStorage.getItem('acwa-theme') === 'sakura') defaultTheme = 'sakura';
+} catch { /* The dashboard works without local storage. */ }
+const preferences = readPreferences(savedPreferences, defaultTheme);
+
+function show(message) {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+function log(message) {
+  const now = new Date();
+  const row = document.createElement('li');
+  const label = document.createElement('span');
+  const time = document.createElement('time');
+  label.textContent = message;
+  time.dateTime = now.toISOString();
+  time.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  row.append(label, time);
+  for (const [list, count] of [[$('#activity-list'), 50], [$('#recent-list'), 3]]) {
+    list.prepend(row.cloneNode(true));
+    if (list.children.length > count) list.lastElementChild.remove();
+  }
+}
+
+function updatePreferences() {
+  root.dataset.theme = preferences.theme;
+  $('#theme').value = preferences.theme;
+  $('#motion').value = preferences.motion;
+  $('#ptt-key').checked = preferences.shortcut;
+  $('#talk kbd').hidden = !preferences.shortcut;
+  const animate = preferences.motion === 'on' || (preferences.motion === 'system' && !motion.matches);
+  setCore(preferences.theme, animate);
+}
+
+$('#preferences').addEventListener('change', () => {
+  preferences.theme = $('#theme').value;
+  preferences.motion = $('#motion').value;
+  preferences.shortcut = $('#ptt-key').checked;
+  updatePreferences();
+  log('Preferences changed');
+  try { localStorage.setItem('astral-preferences', JSON.stringify(preferences)); }
+  catch { log('Preferences limited to this session'); }
+});
+motion.addEventListener('change', updatePreferences);
+
+const ptt = createPushToTalk({
+  mediaDevices: navigator.mediaDevices,
+  Recorder: window.MediaRecorder,
+  onState(state, stream) {
+    if (stream) meter.open(stream);
+    else meter.close();
+    root.dataset.mic = state;
+    $('#voice-state').textContent = { idle: 'Standby', requesting: 'Mic permission', listening: 'Listening' }[state];
+    $('#talk span').textContent = state === 'listening' ? 'Stop capture' : state === 'requesting' ? 'Waiting' : 'Push to talk';
+    talk.disabled = state === 'requesting';
+    talk.setAttribute('aria-pressed', String(state === 'listening'));
+    $('#voice-cancel').hidden = state === 'idle';
+    if (state === 'requesting') log('Microphone requested');
+    if (state === 'listening') log('Microphone on');
+  },
+  onError(error) {
+    const denied = error?.name === 'NotAllowedError';
+    log(denied ? 'Microphone denied' : 'Microphone unavailable');
+    show(denied ? 'Microphone access denied. You can still use commands.' : 'Microphone unavailable. Try a connected input on HTTPS or localhost.');
+  },
+  onComplete() {
+    log('Audio discarded');
+    show('Microphone off. Audio discarded.');
+  }
+});
+
+function cancelAudio() {
+  if (ptt.state === 'idle') return;
+  ptt.stop(true);
+  log('Capture cancelled');
+}
+function toggleAudio() {
+  if (ptt.state === 'listening') ptt.stop();
+  else if (ptt.state === 'idle') ptt.start();
+}
+talk.addEventListener('click', toggleAudio);
+$('#voice-cancel').addEventListener('click', cancelAudio);
+window.addEventListener('pagehide', cancelAudio);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelAudio();
+  else tick();
+});
+
+function openPanel(id) {
+  cancelAudio();
+  const panel = document.getElementById(id);
+  const current = $('dialog[open]');
+  if (current === panel) return;
+  current?.close();
+  panel.showModal();
+  if (id === 'preferences') log('Settings opened');
+  if (id === 'projects') log('Projects opened');
+}
+for (const button of all('[data-panel]')) button.addEventListener('click', () => openPanel(button.dataset.panel));
+for (const button of all('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
+
+function drawWorkspace() {
+  const layout = workspace.layout.toLowerCase();
+  root.dataset.layout = layout;
+  for (const button of all('[data-space]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.space === workspace.name));
+  }
+  for (const button of all('button[data-layout]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.layout === layout));
+  }
+}
+
+function drawTimer() {
+  const seconds = Math.ceil(timer.remaining / 1000);
+  $('#remaining').textContent = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
+  $('#progress').setAttribute('stroke-dashoffset', 100 * (1 - seconds / (timer.minutes * 60)));
+  $('#run-timer span').textContent = timer.running ? 'Pause' : seconds && seconds < timer.minutes * 60 ? 'Resume' : 'Start';
+  $('#run-timer use').setAttribute('href', timer.running ? '#pause' : '#play');
+  for (const button of all('[data-minutes]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.minutes) === timer.minutes));
+    button.disabled = timer.running;
+  }
+}
+function controlTimer(action) {
+  if (action === 'start') timer.start();
+  if (action === 'pause') timer.pause();
+  if (action === 'reset') timer.reset();
+  log({ start: 'Timer started', pause: 'Timer paused', reset: 'Timer reset' }[action]);
+  drawTimer();
+}
+$('#run-timer').addEventListener('click', () => controlTimer(timer.running ? 'pause' : 'start'));
+$('#reset-timer').addEventListener('click', () => controlTimer('reset'));
+for (const button of all('[data-minutes]')) button.addEventListener('click', () => {
+  if (timer.running) return;
+  timer.reset(Number(button.dataset.minutes));
+  drawTimer();
+  log(timer.minutes + ' minute timer selected');
+});
+
+function tick() {
+  const now = new Date();
+  $('#clock').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  $('#seconds').textContent = pad(now.getSeconds());
+  $('#date').textContent = dateFormat.format(now);
+  $('.ruler').style.setProperty('--day', (now.getHours() * 60 + now.getMinutes()) / 14.4 + '%');
+  const up = Math.floor((performance.now() - session) / 1000);
+  $('#uptime').textContent = [Math.floor(up / 3600), Math.floor(up / 60) % 60, up % 60].map(pad).join(':');
+  if (timer.finishIfDue()) {
+    log('Timer complete');
+    show('Focus timer complete.');
+    drawTimer();
+  } else if (timer.running) drawTimer();
+}
+
+function addProject(name, description, href) {
+  const row = document.createElement('li');
+  const label = document.createElement(href ? 'a' : 'strong');
+  if (href) {
+    label.href = href;
+    label.target = '_blank';
+    label.rel = 'noopener noreferrer';
+  }
+  label.textContent = name;
+  const detail = document.createElement('span');
+  detail.textContent = description;
+  row.append(label, detail);
+  $('#project-list').append(row);
+}
+function requestScan() {
+  if (!desktop) return;
+  openPanel('projects');
+  log('Folder picker opened');
+  desktop.postMessage({ type: 'scan-projects' });
+}
+function renderScan(message) {
+  if (message.status === 'cancelled') {
+    log('Folder selection cancelled');
+    return;
+  }
+  if (message.status !== 'complete' || !Array.isArray(message.projects)) {
+    log('Folder scan failed');
+    $('#project-help').textContent = 'Could not scan this folder. Choose a folder you can access.';
+    return;
+  }
+  $('#project-list').replaceChildren();
+  for (const project of message.projects) addProject(project.name, project.kind + ' · ' + project.path);
+  const count = message.projects.length;
+  const summary = count + (count === 1 ? ' project found' : ' projects found');
+  $('#project-help').textContent = summary + ' in ' + message.folder + ' and its immediate subfolders. ' + (message.message || '');
+  log(summary);
+}
+if (desktop) {
+  $('#host').textContent = 'Windows desktop';
+  $('#project-help').textContent = 'Choose a folder to check it and its immediate subfolders for project markers. Only names and file metadata are read.';
+  $('#project-scan').hidden = false;
+  $('#project-scan').addEventListener('click', requestScan);
+  desktop.addEventListener('message', event => {
+    if (event.data?.type === 'project-scan-result') renderScan(event.data);
+  });
+} else {
+  $('#back').hidden = !portfolio;
+  $('#project-help').textContent = 'Explore public projects on GitHub. Local folder scanning is available in Astral for Windows.';
+  addProject('Astral CDI ↗', 'Windows dashboard', 'https://github.com/Futuxe/astral-cdi');
+  addProject('ACWA ↗', 'Portfolio website', 'https://github.com/Futuxe/futuxe.github.io');
+  addProject('Emberfall ↗', 'Browser RPG', 'https://github.com/Futuxe/rpggame');
+}
+
+const handlers = {
+  dashboard: () => window.scrollTo(0, 0),
+  projects: () => openPanel('projects'),
+  settings: () => openPanel('preferences'),
+  activity: () => openPanel('activity'),
+  workspace(name) {
+    workspace.select(name);
+    drawWorkspace();
+    log(name + ' workspace active');
+    show(name + ' · ' + workspace.layout + ' layout');
+  },
+  layout(name) {
+    workspace.setLayout(name);
+    drawWorkspace();
+    log(name + ' layout selected');
+    show(workspace.name + ' · ' + name + ' layout');
+  },
+  timer: controlTimer,
+  scanProjects: desktop ? requestScan : undefined
+};
+function run(command) {
+  const result = dispatchCommand(command, handlers);
+  if (!result.ok) {
+    log('Command unavailable');
+    show('This command is unavailable.');
+  }
+}
+for (const button of all('[data-space]')) button.addEventListener('click', () => run('workspace ' + button.dataset.space));
+for (const button of all('button[data-layout]')) button.addEventListener('click', () => run('layout ' + button.dataset.layout));
+
+function renderResults() {
+  const actions = [
+    ['Open dashboard', 'Home', 'open dashboard'],
+    ['Open projects', desktop ? 'Local folders' : 'Public projects', 'open projects'],
+    ['Open activity', 'Session log', 'open activity'],
+    ['Open settings', 'Theme and motion', 'open settings'],
+    ...spaces.map(name => ['Switch to ' + name, 'Workspace', 'workspace ' + name]),
+    ['Use tiled layout', 'Current workspace', 'layout tiled'],
+    ['Use floating layout', 'Current workspace', 'layout floating'],
+    timer.running ? ['Pause timer', 'Focus timer', 'timer pause'] : ['Start timer', timer.minutes + ' min', 'timer start'],
+    ['Reset timer', 'Focus timer', 'timer reset']
+  ];
+  if (desktop) actions.push(['Scan for projects', 'Choose a folder', 'scan projects']);
+  const terms = query.value.toLowerCase().trim().split(/\s+/);
+  results.replaceChildren();
+  for (const [title, detail, command] of actions) {
+    const words = [title, detail, command].join(' ').toLowerCase();
+    if (!terms.every(term => words.includes(term))) continue;
+    const button = document.createElement('button');
+    const label = document.createElement('span');
+    const subtitle = document.createElement('small');
+    label.textContent = title;
+    subtitle.textContent = detail;
+    button.className = 'result';
+    button.append(label, subtitle);
+    button.addEventListener('click', () => { palette.close(); run(command); });
+    results.append(button);
+  }
+  if (!results.childElementCount) results.textContent = 'No matching commands.';
+}
+function openLauncher() {
+  openPanel('launcher');
+  query.value = '';
+  renderResults();
+  results.scrollTop = 0;
+  query.focus();
+}
+$('#search').addEventListener('click', openLauncher);
+query.addEventListener('input', renderResults);
+query.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'ArrowDown' || event.key === 'Enter') {
+    event.preventDefault();
+    if (event.key === 'Enter') results.firstElementChild?.click();
+    else results.firstElementChild?.focus();
+  }
+});
+results.addEventListener('keydown', event => {
+  const buttons = [...results.children];
+  const index = buttons.indexOf(document.activeElement);
+  if (!buttons.length || !['Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  if (event.key === 'Home') buttons[0].focus();
+  if (event.key === 'End') buttons.at(-1).focus();
+  if (event.key === 'ArrowDown') buttons[Math.min(index + 1, buttons.length - 1)].focus();
+  if (event.key === 'ArrowUp') (buttons[index - 1] || query).focus();
+});
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    if (!event.repeat) openLauncher();
+  }
+  if (event.key === 'Escape') cancelAudio();
+  if (event.code !== 'Space' || $('dialog[open]') || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.target.closest('button,a,input,textarea,select,[contenteditable]')) return;
+  if (!preferences.shortcut) return;
+  event.preventDefault();
+  if (!event.repeat) toggleAudio();
+});
+
+function showConnection() {
+  $('.connection').classList.toggle('offline', !navigator.onLine);
+  $('#connection').textContent = navigator.onLine ? 'Online' : 'Offline';
+}
+window.addEventListener('online', showConnection);
+window.addEventListener('offline', showConnection);
+const fullscreen = $('#fullscreen');
+if (document.fullscreenEnabled && !desktop) {
+  fullscreen.hidden = false;
+  fullscreen.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await root.requestFullscreen();
+    } catch { show('Fullscreen is unavailable.'); }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.title = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen';
+    fullscreen.setAttribute('aria-label', fullscreen.title);
+  });
+}
+
+updatePreferences();
+showConnection();
+drawWorkspace();
+drawTimer();
+tick();
+setInterval(tick, 1000);
+log('Dashboard loaded');
+log('Microphone off');
+log(workspace.name + ' workspace active');

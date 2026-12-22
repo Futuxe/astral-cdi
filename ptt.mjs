@@ -3,7 +3,7 @@ export function createPushToTalk({ mediaDevices, Recorder, onState = () => {}, o
   let requestId = 0;
   let stream = null;
   let recorder = null;
-  const setState = (next) => { state = next; onState(next); };
+  const setState = (next) => { state = next; onState(next, next === 'listening' ? stream : null); };
   const stopTracks = (activeStream) => activeStream?.getTracks().forEach((track) => track.stop());
   return {
     get state() { return state; },
@@ -17,7 +17,14 @@ export function createPushToTalk({ mediaDevices, Recorder, onState = () => {}, o
         stream = requestedStream;
         if (!Recorder) throw new Error('recording_unavailable');
         recorder = new Recorder(stream);
-        recorder.start();
+        const interrupted = () => {
+          if (currentRequest !== requestId || state !== 'listening') return;
+          this.stop(true);
+          onError(new Error('input_ended'));
+        };
+        for (const track of stream.getTracks()) track.addEventListener?.('ended', interrupted, { once: true });
+        recorder.addEventListener?.('error', interrupted, { once: true });
+        recorder.start(1000);
         setState('listening');
       } catch (error) {
         if (currentRequest !== requestId) return;
@@ -35,11 +42,13 @@ export function createPushToTalk({ mediaDevices, Recorder, onState = () => {}, o
         return;
       }
       if (state !== 'listening') return;
+      requestId += 1;
       const activeRecorder = recorder;
       const activeStream = stream;
       recorder = null;
       stream = null;
       try { if (activeRecorder?.state === 'recording') activeRecorder.stop(); }
+      catch (error) { cancelled = true; onError(error); }
       finally {
         stopTracks(activeStream);
         setState('idle');

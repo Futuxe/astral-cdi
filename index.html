@@ -1,11 +1,167 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#17131b"><title>Astral | Sakura desktop</title><link rel="stylesheet" href="styles.css"></head><body>
-<aside class="rail" aria-label="Main navigation"><strong class="brand">a<span>*</span></strong><nav><a class="on" href="#home">Home</a><a href="#space">Space</a><a href="#notes">Notes</a></nav><button id="settings">Settings</button></aside>
-<main id="home"><header><div><small id="date"></small><h1>Good evening <i>*</i></h1></div><div class="status"><b class="dot" id="voice-dot"></b><span id="voice-state">Microphone off</span><span id="clock"></span></div></header>
-<section class="hero"><div><small>YOUR SPACE, IN FLOW</small><h2>A little room<br>to <em>think clearly.</em></h2><p>Your desktop, gathered into one calm place.</p><button id="talk">Start push to talk</button><button id="voice-cancel" class="cancel-button" hidden>Cancel capture</button><label id="voice-help">Microphone permission is optional. Capture stays local and is discarded when stopped.</label></div><div class="orb" aria-hidden="true"></div><small class="caption">ASTRAL - <span id="orb-state">STANDBY</span></small></section>
-<div class="title"><div><small>YOUR DESKTOP</small><h2>At a glance</h2></div><button class="plain" id="layout-toggle">Layout: <span id="layout-label">Tiled</span></button></div>
-<section class="cards" id="space"><article class="workspace-card"><small>WORKSPACE <span id="workspace-number">01</span></small><h3 id="workspace-name">Focus</h3><p>Dashboard workspace</p><div class="workspace-controls"><button data-space="Focus" aria-label="Focus workspace" class="selected" aria-pressed="true">1</button><button data-space="Studio" aria-label="Studio workspace" aria-pressed="false">2</button><button data-space="Rest" aria-label="Rest workspace" aria-pressed="false">3</button><button data-space="Notes" aria-label="Notes workspace" aria-pressed="false">4</button></div></article><article class="weather"><small>WEATHER</small><h3>-- deg</h3><p>Weather needs a provider</p><b class="sun">o</b></article><article class="quick"><small>QUICK ACCESS</small><h3>Find your next thing.</h3><button id="search">Search Astral <kbd>Ctrl K</kbd></button></article></section>
-<section class="projects" id="projects" aria-labelledby="projects-title"><div class="activity-head"><div><small>LOCAL PROJECTS</small><h2 id="projects-title">Your projects</h2></div><button class="project-scan" id="project-scan" type="button">Choose a folder</button></div><p class="projects-help" id="project-help">Choose a folder to check it and its immediate subfolders for common project files. Astral only reads project names and file markers.</p><ul id="project-list" aria-live="polite"><li class="project-empty">No project folder scanned yet.</li></ul></section>
-<section class="activity" aria-labelledby="activity-title"><div class="activity-head"><div><small>SESSION LOG</small><h2 id="activity-title">Recent activity</h2></div><span class="activity-note">This session only</span></div><ul id="activity-list" aria-live="polite"><li>No actions yet.</li></ul></section><footer class="bottom"><span><b class="dot"></b> Windows desktop - Explorer available</span><span>ASTRAL PREVIEW 03</span></footer></main>
-<dialog id="launcher" aria-labelledby="launcher-title"><div class="launcher-head"><div><small>QUICK ACCESS</small><h2 id="launcher-title">What are we opening?</h2></div><button id="close-launcher" aria-label="Close launcher">Close</button></div><label class="search-wrap"><span aria-hidden="true">/</span><input id="launcher-query" type="search" placeholder="Search Astral actions" autocomplete="off"></label><p class="launcher-note">Search dashboard actions and workspaces. Native app launching will be added with the Windows desktop host.</p><div class="results" id="launcher-results"></div><div class="launcher-foot"><span>SELECT AN ACTION</span><span>ESC TO CLOSE</span></div></dialog>
-<div id="toast" role="status" aria-live="polite"></div><script type="module" src="app.js"></script></body></html>
+<html lang="en" data-theme="ion" data-layout="tiled">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#040a12">
+  <meta name="description" content="Astral desktop dashboard with a voice-reactive sphere, workspace controls, focus timer and local command palette.">
+  <title>Astral · Command dashboard</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body id="home">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="dashboard" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M2 7V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11H2zM2 10h20"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.4-2.1 1.2-2.5-.5-2 3.5L4.5 11v2l-1.8 2.4 2 3.5 2.5-.5 2.1 1.2L10 22h4l.7-2.4 2.1-1.2 2.5.5 2-3.5-1.8-2.4v-2l1.8-2.4-2-3.5-2.5.5-2.1-1.2L14 2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="focus" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="studio" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
+    <symbol id="rest" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 1 1 10 3.5 8 8 0 0 0 20.5 14Z"/></symbol>
+    <symbol id="notes" viewBox="0 0 24 24"><path d="M4 3h16v13l-5 5H4zM8 8h8m-8 4h6m1 9v-5h5"/></symbol>
+    <symbol id="tile" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM12 4v16m0-8h9"/></symbol>
+    <symbol id="float" viewBox="0 0 24 24"><path d="M3 4h13v5H8v6H3zM8 9h13v11H8z"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></symbol>
+    <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 4v4l2 1"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10A9 9 0 1 1 4 16"/></symbol>
+    <symbol id="command" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7m10 0h8"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="screen" viewBox="0 0 24 24"><path d="M2 4h20v13H2zm10 13v4m-4 0h8"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6m0-10v.4"/></symbol>
+  </svg>
+
+  <header>
+    <div class="shell top">
+      <h1><svg viewBox="0 0 44 40" aria-hidden="true" class="mark"><path fill="currentColor" stroke="none" d="M22 1 1 38l9-3L22 13l9 16-9-5-7 12 7-4 21 7z"/></svg>Astral</h1>
+      <nav aria-label="Main">
+        <a href="#home" aria-current="page"><svg><use href="#dashboard"/></svg>Dashboard</a>
+        <button data-panel="projects"><svg><use href="#folder"/></svg>Projects</button>
+        <button data-panel="activity"><svg><use href="#pulse"/></svg>Activity</button>
+      </nav>
+      <div class="utilities">
+        <span class="connection"><i></i><span id="connection">Online</span></span>
+        <button class="icon" id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" hidden><svg><use href="#expand"/></svg></button>
+        <button class="icon" id="settings" data-panel="preferences" aria-label="Settings" title="Settings"><svg><use href="#gear"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="stage">
+      <div class="stack left">
+        <section class="panel time">
+          <h2><svg><use href="#clock-icon"/></svg>Local time<span class="slashes"></span></h2>
+          <div class="readout"><time id="clock">--:--</time><span id="seconds">--</span></div>
+          <div id="date"></div>
+          <div class="ruler" aria-hidden="true"></div>
+        </section>
+        <section class="panel spaces">
+          <h2><svg><use href="#layers"/></svg>Workspaces<span class="slashes"></span></h2>
+          <div class="workspace-controls">
+            <button data-space="Focus" aria-pressed="true"><svg><use href="#focus"/></svg>Focus<small>01</small></button>
+            <button data-space="Studio" aria-pressed="false"><svg><use href="#studio"/></svg>Studio<small>02</small></button>
+            <button data-space="Rest" aria-pressed="false"><svg><use href="#rest"/></svg>Rest<small>03</small></button>
+            <button data-space="Notes" aria-pressed="false"><svg><use href="#notes"/></svg>Notes<small>04</small></button>
+          </div>
+          <div class="layout" role="group" aria-label="Dashboard layout">
+            <button data-layout="tiled" aria-pressed="true"><svg><use href="#tile"/></svg>Tiled</button>
+            <button data-layout="floating" aria-pressed="false"><svg><use href="#float"/></svg>Floating</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="center" aria-label="Astral voice interface">
+        <div class="instrument">
+          <canvas id="core" width="600" height="600" aria-hidden="true"></canvas>
+        </div>
+        <div class="voice-state" role="status"><span id="voice-state">Standby</span></div>
+        <div class="voice-controls">
+          <button id="talk" aria-describedby="mic-help"><svg><use href="#mic"/></svg><span>Push to talk</span><kbd>Space</kbd></button>
+          <button id="voice-cancel" class="icon" aria-label="Cancel capture" title="Cancel capture (Escape)" hidden><svg><use href="#close"/></svg></button>
+        </div>
+        <button class="help" id="mic-help" data-panel="voice-info"><svg><use href="#info"/></svg>Local audio only · No transcription</button>
+      </section>
+
+      <div class="stack right">
+        <section class="panel focus-timer">
+          <h2><svg><use href="#timer"/></svg>Focus timer<span class="slashes"></span></h2>
+          <div class="timer-body">
+            <div class="dial">
+              <svg viewBox="0 0 110 110" aria-hidden="true">
+                <circle cx="55" cy="55" r="50" pathLength="120" stroke-dasharray="1 1" stroke-width="7" />
+                <circle cx="55" cy="55" r="42" stroke-width="1" opacity=".3"/>
+                <circle id="progress" cx="55" cy="55" r="42" stroke-width="2" pathLength="100" stroke-dasharray="100" />
+              </svg>
+              <time id="remaining" role="timer">25:00</time>
+            </div>
+            <div class="timer-actions">
+              <button id="run-timer"><svg><use href="#play"/></svg><span>Start</span></button>
+              <button id="reset-timer"><svg><use href="#reset"/></svg>Reset</button>
+            </div>
+          </div>
+          <div id="presets" role="group" aria-label="Timer duration">
+            <button data-minutes="5" aria-pressed="false">5 min</button>
+            <button data-minutes="25" aria-pressed="true">25 min</button>
+            <button data-minutes="50" aria-pressed="false">50 min</button>
+          </div>
+        </section>
+        <section class="panel recent">
+          <h2><svg><use href="#pulse"/></svg>Recent activity<span class="slashes"></span></h2>
+          <ol id="recent-list"></ol>
+          <button data-panel="activity" class="text">View full log<svg><use href="#arrow"/></svg></button>
+        </section>
+      </div>
+    </div>
+    <div class="dock">
+      <button id="search" aria-haspopup="dialog"><svg><use href="#command"/></svg>Search commands<kbd>Ctrl K</kbd></button>
+    </div>
+  </main>
+
+  <footer>
+    <div class="shell bottom">
+      <span><svg><use href="#screen"/></svg><span id="host">Web preview</span></span>
+      <a id="back" href="../#tools" hidden>Back to tools</a>
+      <span>Session <time id="uptime">00:00:00</time></span>
+    </div>
+  </footer>
+
+  <dialog id="launcher" aria-labelledby="launcher-title">
+    <div class="heading"><h2 id="launcher-title">Commands</h2><button data-close>Close</button></div>
+    <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Search actions or workspaces" autocomplete="off" maxlength="80">
+    <div id="launcher-results"></div>
+    <p>↑ ↓ Navigate &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to close</p>
+  </dialog>
+  <dialog id="projects" aria-labelledby="projects-title">
+    <div class="heading"><h2 id="projects-title">Projects</h2><button data-close>Close</button></div>
+    <p id="project-help"></p>
+    <button id="project-scan" class="primary" hidden>Choose a folder</button>
+    <ul id="project-list" aria-live="polite"></ul>
+  </dialog>
+  <dialog id="activity" aria-labelledby="activity-title">
+    <div class="heading"><h2 id="activity-title">Session activity</h2><button data-close>Close</button></div>
+    <p>The last 50 events clear when you reload.</p>
+    <ol id="activity-list"></ol>
+  </dialog>
+  <dialog id="preferences" aria-labelledby="settings-title">
+    <div class="heading"><h2 id="settings-title">Settings</h2><button data-close>Close</button></div>
+    <label>Color theme<select id="theme"><option value="ion">Ion blue</option><option value="sakura">Sakura</option></select></label>
+    <label>Sphere motion<select id="motion"><option value="system">System preference</option><option value="off">Still</option><option value="on">Animated</option></select></label>
+    <label>Space toggles microphone<input id="ptt-key" type="checkbox" checked></label>
+    <p>Appearance and shortcut preferences are saved on this device. Workspace layouts and timers last for this session.</p>
+    <button class="text" data-panel="voice-info">How the microphone works<svg><use href="#arrow"/></svg></button>
+  </dialog>
+  <dialog id="voice-info" aria-labelledby="voice-title">
+    <div class="heading"><h2 id="voice-title">Microphone</h2><button data-close>Close</button></div>
+    <p>Push to talk asks for microphone access so the sphere can react to your voice. You can use all other controls without granting permission.</p>
+    <p>Press Stop or Escape to end capture and discard the audio. Nothing is saved or sent. There is no transcription or wake word. Use the command palette to run actions.</p>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>

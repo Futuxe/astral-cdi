@@ -13,5 +13,8 @@
     <Content Include="..\app.js" Link="web\app.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\ptt.mjs" Link="web\ptt.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\command-router.mjs" Link="web\command-router.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\core.mjs" Link="web\core.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\dashboard.mjs" Link="web\dashboard.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\mark.svg" Link="web\mark.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
