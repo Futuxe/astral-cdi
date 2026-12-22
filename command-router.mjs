@@ -5,9 +5,12 @@ const layouts = new Map([['tiled', 'Tiled'], ['floating', 'Floating']]);
 
 export function parseCommand(input) {
   if (typeof input !== 'string' || input.length > 80) return { ok: false, error: 'invalid_input' };
+  const draft = input.trim().match(/^(?:astral[, ]+)?(task|note)\s+(.+)$/i);
+  if (draft) return { ok: true, action: 'plan', value: { [draft[1].toLowerCase() === 'task' ? 'task' : 'line']: draft[2] } };
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['plan', 'open plan', 'tasks', 'notes'].includes(command)) return { ok: true, action: 'plan' };
   if (command === 'open dashboard') return { ok: true, action: 'dashboard' };
   if (command === 'open projects') return { ok: true, action: 'projects' };
   if (command === 'open activity') return { ok: true, action: 'activity' };

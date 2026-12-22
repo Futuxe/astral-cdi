@@ -1,10 +1,13 @@
 export const spaces = ['Focus', 'Studio', 'Rest', 'Notes'];
 export const durations = [5, 25, 50];
 
-export function createWorkspace() {
-  const layouts = new Map(spaces.map(name => [name, 'Tiled']));
-  let current = spaces[0];
+export function createWorkspace(raw) {
+  let saved;
+  try { saved = JSON.parse(raw); } catch { /* Start with a clean layout. */ }
+  const layouts = new Map(spaces.map(name => [name, saved?.layouts?.[name] === 'Floating' ? 'Floating' : 'Tiled']));
+  let current = layouts.has(saved?.name) ? saved.name : spaces[0];
   return {
+    snapshot() { return { name: current, layouts: Object.fromEntries(layouts) }; },
     get name() { return current; },
     get layout() { return layouts.get(current); },
     select(name) {

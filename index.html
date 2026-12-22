@@ -43,6 +43,7 @@
       <nav aria-label="Main">
         <a href="#home" aria-current="page"><svg><use href="#dashboard"/></svg>Dashboard</a>
         <button data-panel="projects"><svg><use href="#folder"/></svg>Projects</button>
+        <button id="edit-plan" title="Workspace plan (Alt+N)"><svg><use href="#notes"/></svg>Plan</button>
         <button data-panel="activity"><svg><use href="#pulse"/></svg>Activity</button>
       </nav>
       <div class="utilities">
@@ -86,7 +87,7 @@
           <button id="talk" aria-describedby="mic-help"><svg><use href="#mic"/></svg><span>Push to talk</span><kbd>Space</kbd></button>
           <button id="voice-cancel" class="icon" aria-label="Cancel capture" title="Cancel capture (Escape)" hidden><svg><use href="#close"/></svg></button>
         </div>
-        <button class="help" id="mic-help" data-panel="voice-info"><svg><use href="#info"/></svg>Local audio only · No transcription</button>
+        <button class="help" id="mic-help" data-panel="voice-info"><svg><use href="#info"/></svg>Audio visualizer · Local only</button>
       </section>
 
       <div class="stack right">
@@ -113,9 +114,24 @@
           </div>
         </section>
         <section class="panel recent">
-          <h2><svg><use href="#pulse"/></svg>Recent activity<span class="slashes"></span></h2>
-          <ol id="recent-list"></ol>
-          <button data-panel="activity" class="text">View full log<svg><use href="#arrow"/></svg></button>
+          <div class="card-tabs" role="group" aria-label="Workspace panel">
+            <button id="tab-plan" aria-pressed="true"><svg><use href="#notes"/></svg>Plan</button>
+            <button id="tab-log" aria-pressed="false"><svg><use href="#pulse"/></svg>Activity</button>
+          </div>
+          <div id="plan-card">
+            <div class="plan-summary"><h2 id="plan-name">Focus plan</h2><small id="plan-stats"></small></div>
+            <progress id="plan-progress" aria-label="Completed tasks"></progress>
+            <div class="next-row">
+              <button id="finish-next" aria-label="Complete next task" title="Complete next task" hidden>✓</button>
+              <button id="next-action"></button>
+            </div>
+            <button id="plan-preview"></button>
+            <button class="text" id="plan-link">Edit plan</button>
+          </div>
+          <div id="log-card" hidden>
+            <ol id="recent-list"></ol>
+            <button data-panel="activity" class="text">View full log<svg><use href="#arrow"/></svg></button>
+          </div>
         </section>
       </div>
     </div>
@@ -133,6 +149,21 @@
     </div>
   </footer>
 
+  <dialog id="planner" aria-labelledby="planner-title">
+    <div class="heading"><h2 id="planner-title">Workspace plan</h2><button data-close>Cancel</button></div>
+    <div class="plan-summary"><label for="task-input">Tasks</label><small id="task-count"></small></div>
+    <div class="composer">
+      <input id="task-input" type="text" maxlength="120" autocomplete="off" placeholder="What comes next?">
+      <button id="add-task" class="primary">Add</button>
+    </div>
+    <ul id="task-list"></ul>
+    <button class="text" id="undo-task" hidden>Undo removal</button>
+    <div class="plan-summary"><label for="plan-note">Notes</label><small id="note-count"></small></div>
+    <textarea id="plan-note" rows="5" maxlength="4000" placeholder="Ideas, decisions, or a reminder for next time…" autocomplete="off"></textarea>
+    <p id="plan-feedback" role="status"></p>
+    <p>Saved on this device only. Cancel or Escape discards edits.</p>
+    <button class="primary" id="save-plan">Save plan <kbd>Ctrl Enter</kbd></button>
+  </dialog>
   <dialog id="launcher" aria-labelledby="launcher-title">
     <div class="heading"><h2 id="launcher-title">Commands</h2><button data-close>Close</button></div>
     <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Try “Astral, switch to Studio” or “PC info”" autocomplete="off" maxlength="80">
@@ -147,7 +178,7 @@
       <button data-panel="activity">Activity log</button><button data-panel="preferences">Settings</button>
       <button id="console-shortcut">Commands</button><button id="refresh-status">Refresh status</button>
     </div>
-    <p>Try “what time is it?”, “25 minute timer”, or “powiedz dzień dobry” in Commands. All actions run locally.</p>
+    <p>Try “what time is it?”, “25 minute timer”, or “say good morning” in Commands. All actions run locally.</p>
   </dialog>
   <dialog id="reader" aria-labelledby="reader-title">
     <div class="heading"><h2 id="reader-title">Read aloud</h2><button data-close>Close</button></div>
@@ -173,13 +204,25 @@
     <label>Color theme<select id="theme"><option value="ion">Ion blue</option><option value="sakura">Sakura</option></select></label>
     <label>Sphere motion<select id="motion"><option value="system">System preference</option><option value="off">Still</option><option value="on">Animated</option></select></label>
     <label>Space toggles microphone<input id="ptt-key" type="checkbox" checked></label>
-    <p>Appearance and shortcut preferences are saved on this device. Workspace layouts and timers last for this session.</p>
+    <label id="voice-mode-row" hidden>Microphone mode<select id="voice-mode"><option value="command">English commands</option><option value="levels">Visualizer only</option></select></label>
+    <p>Appearance and shortcut preferences are saved on this device. Your plans and layouts are stored locally.</p>
     <button class="text" data-panel="voice-info">How the microphone works<svg><use href="#arrow"/></svg></button>
   </dialog>
   <dialog id="voice-info" aria-labelledby="voice-title">
     <div class="heading"><h2 id="voice-title">Microphone</h2><button data-close>Close</button></div>
-    <p>Push to talk asks for microphone access so the sphere can react to your voice. You can use all other controls without granting permission.</p>
-    <p>Press Stop or Escape to end capture and discard the audio. Nothing is saved or sent. There is no transcription or wake word. Use the command palette to run actions.</p>
+    <div id="native-help" hidden>
+      <p>Press Push to talk and approve a single request. Say “Astral” followed by a command. Review the result and choose Run command or Cancel.</p>
+      <p>An installed English speech recognizer is required. Listening stops after nine seconds at most. No background listening, uploads, or audio files.</p>
+      <details><summary>English voice commands</summary><ul id="voice-phrases"></ul></details>
+    </div>
+    <p id="visualizer-help">The visualizer lets the sphere respond to your microphone level. It does not interpret commands. Stop or press Escape to release the microphone.</p>
+    <p>Microphone access is optional. Use Ctrl+K to type a command at any time.</p>
+  </dialog>
+  <dialog id="voice-review" aria-labelledby="review-title">
+    <div class="heading"><h2 id="review-title">Review voice command</h2><button data-close>Cancel</button></div>
+    <p>Microphone off · Recognized on this device</p>
+    <blockquote id="heard"></blockquote>
+    <div class="quick-grid"><button data-close autofocus>Discard</button><button id="accept-voice">Run command</button></div>
   </dialog>
   <div id="toast" role="status"></div>
 </body>

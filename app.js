@@ -1,3 +1,5 @@
+import { mountPlanner } from './planner.mjs';
+import { createVoiceSession, spokenPhrases } from './voice.mjs';
 import { createPushToTalk } from './ptt.mjs';
 import { createReader, localVoices, preferredVoice } from './assistant.mjs';
 import { dispatchCommand, parseCommand } from './command-router.mjs';
@@ -10,11 +12,20 @@ const root = document.documentElement;
 const desktop = location.hostname === 'astral-app.test' && window.chrome?.webview;
 const pad = number => String(number).padStart(2, '0');
 const session = performance.now();
-const workspace = createWorkspace();
+const storage = {
+  load(key) {
+    try { return localStorage.getItem('astral-' + key); } catch { return null; }
+  },
+  save(key, value) {
+    try { localStorage.setItem('astral-' + key, JSON.stringify(value)); return true; }
+    catch { return false; }
+  }
+};
+const workspace = createWorkspace(storage.load('workspace'));
 const timer = createTimer();
 const meter = createMeter(window.AudioContext);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const setCore = mountCore($('#core'), meter.level);
+const setCore = mountCore($('#core'), () => voice.level || meter.level());
 const dateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'long', day: 'numeric' });
 const palette = $('#launcher');
 const query = $('#launcher-query');
@@ -27,6 +38,8 @@ try {
 } catch { /* The dashboard works without local storage. */ }
 const preferences = readPreferences(savedPreferences);
 
+let voiceCommands = Boolean(desktop);
+try { if (localStorage.getItem('astral-voice') === 'levels') voiceCommands = false; } catch {}
 function show(message) {
   const toast = $('#toast');
   toast.textContent = message;
@@ -52,6 +65,13 @@ function log(message) {
 
 function updatePreferences() {
   root.dataset.theme = preferences.theme;
+  $('#voice-mode-row').hidden = !desktop;
+  $('#voice-mode').value = voiceCommands ? 'command' : 'levels';
+  $('#native-help').hidden = !voiceCommands;
+  $('#visualizer-help').hidden = voiceCommands;
+  $('#mic-help').textContent = voiceCommands ? 'Say “Astral…” · English commands' : 'Audio visualizer · Local only';
+  if (!voiceCommands) $('#talk span').textContent = 'Start visualizer';
+  else $('#talk span').textContent = 'Push to talk';
   $('#theme').value = preferences.theme;
   $('#motion').value = preferences.motion;
   $('#ptt-key').checked = preferences.shortcut;
@@ -61,15 +81,68 @@ function updatePreferences() {
 }
 
 $('#preferences').addEventListener('change', () => {
+  voiceCommands = Boolean(desktop) && $('#voice-mode').value === 'command';
   preferences.theme = $('#theme').value;
   preferences.motion = $('#motion').value;
   preferences.shortcut = $('#ptt-key').checked;
   updatePreferences();
   log('Preferences changed');
-  try { localStorage.setItem('astral-preferences', JSON.stringify(preferences)); }
+  try {
+    localStorage.setItem('astral-preferences', JSON.stringify(preferences));
+    if (desktop) localStorage.setItem('astral-voice', $('#voice-mode').value);
+  }
   catch { log('Preferences limited to this session'); }
 });
-motion.addEventListener('change', updatePreferences);
+motion.addEventListener('change', () => setCore(preferences.theme, preferences.motion === 'on' || (preferences.motion === 'system' && !motion.matches)));
+
+function renderMic(state) {
+  root.dataset.mic = state;
+  $('#voice-state').textContent = { idle: 'Standby', requesting: 'Mic permission', listening: 'Listening' }[state];
+  $('#talk span').textContent = state === 'listening' ? (voiceCommands ? 'Cancel command' : 'Stop visualizer') : state === 'requesting' ? 'Waiting' : voiceCommands ? 'Push to talk' : 'Start visualizer';
+  talk.disabled = state === 'requesting';
+  talk.setAttribute('aria-pressed', String(state === 'listening'));
+  $('#voice-cancel').hidden = state === 'idle';
+  if (state === 'requesting') log('Microphone requested');
+  if (state === 'listening') log('Microphone on');
+}
+
+const voice = createVoiceSession({
+  send: data => desktop.postMessage(data),
+  update: renderMic,
+  review(phrase) {
+    log('Voice command ready');
+    $('#heard').textContent = phrase;
+    openPanel('voice-review');
+  },
+  report(reason) {
+    const message = {
+      cancelled: 'Voice command cancelled.',
+      timeout: 'Listening timed out. Try again or type with Ctrl+K.',
+      denied: 'Microphone access declined. Press Ctrl+K to type.',
+      unavailable: 'No usable English recognizer or microphone. Try Ctrl+K or the visualizer in Settings.',
+      unrecognized: 'Try “Astral, show status” or open the English commands list.'
+    }[reason];
+    log('Voice request · ' + reason);
+    show(message);
+  }
+});
+if (desktop) {
+  desktop.addEventListener('message', event => voice.receive(event.data));
+  for (const phrase of spokenPhrases) {
+    const row = document.createElement('li');
+    row.textContent = 'Astral ' + phrase;
+    $('#voice-phrases').append(row);
+  }
+}
+$('#accept-voice').addEventListener('click', () => {
+  const command = voice.take();
+  $('#voice-review').close();
+  if (command) run(command);
+});
+$('#voice-review').addEventListener('close', () => {
+  if (voice.take()) log('Voice command discarded');
+  $('#heard').textContent = '';
+});
 
 const ptt = createPushToTalk({
   mediaDevices: navigator.mediaDevices,
@@ -77,14 +150,7 @@ const ptt = createPushToTalk({
   onState(state, stream) {
     if (stream) meter.open(stream);
     else meter.close();
-    root.dataset.mic = state;
-    $('#voice-state').textContent = { idle: 'Standby', requesting: 'Mic permission', listening: 'Listening' }[state];
-    $('#talk span').textContent = state === 'listening' ? 'Stop capture' : state === 'requesting' ? 'Waiting' : 'Push to talk';
-    talk.disabled = state === 'requesting';
-    talk.setAttribute('aria-pressed', String(state === 'listening'));
-    $('#voice-cancel').hidden = state === 'idle';
-    if (state === 'requesting') log('Microphone requested');
-    if (state === 'listening') log('Microphone on');
+    renderMic(state);
   },
   onError(error) {
     const denied = error?.name === 'NotAllowedError';
@@ -98,11 +164,17 @@ const ptt = createPushToTalk({
 });
 
 function cancelAudio() {
+  voice.cancel();
   if (ptt.state === 'idle') return;
   ptt.stop(true);
   log('Capture cancelled');
 }
 function toggleAudio() {
+  if (voiceCommands) {
+    if (voice.state === 'idle') voice.start();
+    else voice.cancel();
+    return;
+  }
   if (ptt.state === 'listening') ptt.stop();
   else if (ptt.state === 'idle') ptt.start();
 }
@@ -110,7 +182,10 @@ talk.addEventListener('click', toggleAudio);
 $('#voice-cancel').addEventListener('click', cancelAudio);
 window.addEventListener('pagehide', cancelAudio);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cancelAudio();
+  if (document.hidden) {
+    cancelAudio();
+    if ($('#voice-review').open) $('#voice-review').close();
+  }
   else tick();
 });
 
@@ -198,7 +273,10 @@ function openPanel(id) {
 for (const button of all('[data-panel]')) button.addEventListener('click', () => openPanel(button.dataset.panel));
 for (const button of all('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 
+const planner = mountPlanner({ $, workspace, storage, openPanel, log, show });
+
 function drawWorkspace() {
+  planner.display();
   const layout = workspace.layout.toLowerCase();
   root.dataset.layout = layout;
   for (const button of all('[data-space]')) {
@@ -305,18 +383,21 @@ if (desktop) {
 }
 
 const handlers = {
+  plan: planner.edit,
   dashboard: () => window.scrollTo(0, 0),
   projects: () => openPanel('projects'),
   settings: () => openPanel('preferences'),
   activity: () => openPanel('activity'),
   workspace(name) {
     workspace.select(name);
+    storage.save('workspace', workspace.snapshot());
     drawWorkspace();
     log(name + ' workspace active');
     show(name + ' · ' + workspace.layout + ' layout');
   },
   layout(name) {
     workspace.setLayout(name);
+    storage.save('workspace', workspace.snapshot());
     drawWorkspace();
     log(name + ' layout selected');
     show(workspace.name + ' · ' + name + ' layout');
@@ -346,6 +427,7 @@ for (const button of all('button[data-layout]')) button.addEventListener('click'
 function renderResults() {
   const actions = [
     ['Open dashboard', 'Home', 'open dashboard'],
+    ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
     ['System status', 'PC info and quick actions', 'status'],
     ['Read aloud', 'Local voice', 'open reader'],
     ['Show time', 'Local clock', 'time'],
@@ -365,13 +447,14 @@ function renderResults() {
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
   const directLabel = {
+    plan: 'Edit ' + workspace.name + ' plan',
     reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
     status: 'System status', layout: 'Select layout', workspace: 'Switch workspace',
     scanProjects: 'Choose a project folder', time: 'Show time', date: 'Show date',
     dashboard: 'Open dashboard', activity: 'Open activity', projects: 'Open projects',
     settings: 'Open settings', timer: 'Focus timer'
   };
-  const choices = direct ? [[directLabel[exact.action], exact.action === 'reader' ? 'Local voice' : query.value, query.value]] : actions;
+  const choices = direct ? [[directLabel[exact.action], exact.action === 'reader' ? 'Local voice' : exact.action === 'plan' ? 'Review draft' : query.value, query.value]] : actions;
   for (const [title, detail, command] of choices) {
     const words = [title, detail, command].join(' ').toLowerCase();
     if (!direct && !terms.every(term => words.includes(term))) continue;
@@ -420,6 +503,14 @@ results.addEventListener('keydown', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing) return;
+  if ($('#planner').open) return;
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !$('dialog[open]')) {
+    if (/^[1-4]$/.test(event.key) || event.code === 'KeyN') {
+      event.preventDefault();
+      if (!event.repeat) run(event.code === 'KeyN' ? 'open plan' : 'workspace ' + spaces[Number(event.key) - 1]);
+      return;
+    }
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     if (!event.repeat) openLauncher();

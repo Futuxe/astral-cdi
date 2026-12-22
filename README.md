@@ -2,15 +2,21 @@
 
 [Watch the 18-second demo](https://www.acwa.pl/demos/astral-cdi/) · [Portfolio](https://www.acwa.pl/#tools)
 
-Astral runs alongside Explorer as a regular Windows app. The portfolio plays a recording. The local browser preview and desktop app share the same HTML, CSS, JavaScript modules, and Canvas renderer. The Windows host uses WPF on .NET 10 and Microsoft.Web.WebView2 1.0.4402.50. The dashboard has no package dependencies or build step.
+Astral runs alongside Explorer as a regular Windows app. The portfolio plays a recording. The local browser preview and desktop app share the same HTML, CSS, JavaScript modules, and Canvas renderer. The Windows host uses WPF on .NET 10 and Microsoft.Web.WebView2 1.0.4402.50, plus System.Speech 10.0.0 for on-device English commands. The dashboard has no package dependencies or build step.
 
 ## Dashboard
 
 - Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run.
-- Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout during this session. These controls affect Astral panels only.
+- Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout across restarts. Alt+1 through Alt+4 switch workspaces. These controls affect Astral panels only.
 - Start a 5, 25, or 50 minute focus timer. Pause to switch durations or reset at any time. The activity panel keeps the last 50 events in memory.
-- Open **Settings** to choose Ion blue or Sakura, disable sphere motion, or turn off the Space shortcut. The default motion setting follows the device. Only these preferences are stored locally under `astral-preferences`.
+- Open **Settings** to choose Ion blue or Sakura, disable sphere motion, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
 - The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
+
+## Workspace plans
+
+Press **Alt+N** or choose **Plan**. Each workspace has a private checklist of up to 40 tasks and a note of up to 4,000 characters. Move a task to the top with ↑ or undo the last removal. Save with Ctrl+Enter. Escape cancels edits. The check mark beside the next task completes it immediately. Reopen the plan to uncheck it.
+
+Type `task Check the release` or `note Review the design` in Commands to start a draft. Saving stores plain text in local storage on this device. Avoid sensitive information. The log does not include plan contents. If storage is unavailable, the plan stays in this window until you close it.
 
 ## Local assistant
 
@@ -28,9 +34,11 @@ Review the text and choose **Read aloud** to start playback. The reader selects 
 
 ## Microphone and permissions
 
-Click **Push to talk** or press **Space** with the dashboard background focused. The microphone is optional. The desktop app asks for permission on each request. In a browser, permission is managed in site settings and capture requires HTTPS or localhost.
+On Windows, choose **Push to talk** or press Space with the dashboard background focused. Approve a single microphone request, then say “Astral, show status”, “Astral, switch to Studio”, or “Astral, start a five minute timer”. The help link below the button lists every supported phrase. Astral uses an installed English speech recognizer with a fixed grammar. It stops after one command or at most nine seconds. No wake-word service runs.
 
-The sphere responds to local audio levels when Web Audio and motion are enabled. Stop, cancel with Escape, switch panels, or hide the page to release the input. Audio is discarded and never uploaded. Astral does not transcribe speech, run spoken commands, or listen for a wake word. The palette remains available without microphone access.
+Review the result and choose **Run command**. Escape cancels listening or discards the proposed command. Low-confidence results are rejected. There is no file access, app launching, or arbitrary text dictation through voice commands. The microphone stays off until you ask. If recognition is unavailable, type with Ctrl+K.
+
+Choose **Settings → Microphone mode → Visualizer only** to disable recognition. The local browser preview supports only visualization, which requires HTTPS or localhost. Stop, press Escape, switch panels, or hide the dashboard to release the input. Astral does not save or upload audio.
 
 No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To undo the dashboard update, revert its commit and rebuild the host. Clear the app's site data to remove preferences if desired.
 

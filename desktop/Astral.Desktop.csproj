@@ -7,6 +7,7 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Speech" Version="10.0.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <Content Include="..\index.html" Link="web\index.html" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\styles.css" Link="web\styles.css" CopyToOutputDirectory="PreserveNewest" />
@@ -17,5 +18,7 @@
     <Content Include="..\dashboard.mjs" Link="web\dashboard.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\mark.svg" Link="web\mark.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\assistant.mjs" Link="web\assistant.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\voice.mjs" Link="web\voice.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\planner.mjs" Link="web\planner.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

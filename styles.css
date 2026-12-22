@@ -331,3 +331,50 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
 }
 @media (max-width: 370px) { #search svg { display: none } }
 .result small { overflow-wrap: anywhere; max-width: 50% }
+
+#native-help summary { color: var(--cyan); cursor: pointer; font-size: 14px }
+#voice-phrases { margin-top: 12px; font-size: 14px; line-height: 1.8 }
+#heard { padding: 18px; margin: 20px 0; border-left: 2px solid var(--cyan); background: var(--bg); font-size: 20px }
+#accept-voice { background: rgb(var(--accent) / .12) }
+#voice-mode { max-width: 56% }
+
+/* Per-workspace plans */
+.card-tabs, .plan-summary, .next-row, .composer, #task-list li { display: flex; align-items: center; gap: 10px }
+.card-tabs { gap: 4px; background: var(--bg); padding: 3px; border-radius: 6px }
+.card-tabs button { flex: 1; min-height: 31px; font-size: 13px; color: var(--quiet); border-radius: 4px; gap: 7px }
+.card-tabs button[aria-pressed=true] { background: rgb(var(--accent) / .12); color: var(--cyan) }
+.card-tabs svg { width: 15px }
+.plan-summary { justify-content: space-between; min-height: 40px }
+.plan-summary small { color: var(--quiet); font: 11px var(--mono) }
+#plan-name { letter-spacing: .08em; font-size: 11px }
+#plan-progress { display: block; width: 100%; height: 4px; appearance: none; background: var(--line); border: none; border-radius: 3px; overflow: hidden; accent-color: var(--cyan) }
+#plan-progress::-webkit-progress-bar { background-color: transparent }
+#plan-progress::-webkit-progress-value { background: var(--cyan) }
+#plan-progress::-moz-progress-bar { background: var(--cyan) }
+.next-row { padding-top: 11px; gap: 7px }
+#finish-next { color: var(--cyan); border: 1px solid var(--line); width: 27px; height: 27px; border-radius: 50%; flex: none }
+#finish-next:hover { background: rgb(var(--accent) / .12) }
+#next-action, #plan-preview { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; text-align: left; min-height: 33px; width: 100% }
+#plan-preview { font-size: 13px; color: var(--quiet); margin-bottom: 12px }
+#plan-preview:hover { color: var(--cyan) }
+#plan-link::after { content: '↗'; font-size: 16px }
+#planner { width: min(94vw, 600px); max-height: 92svh }
+#planner .heading { margin-bottom: 0 }
+#planner label { font-size: 14px; font-weight: 600 }
+#task-input, #task-list input[type=text] { flex: 1; min-width: 0; height: 40px }
+#add-task { min-height: 40px }
+#task-list { padding: 6px 3px; max-height: 25svh; overflow-y: auto }
+#task-list li { gap: 4px; padding-block: 3px }
+#task-list input[type=text] { border-color: transparent; background: transparent }
+#task-list input:checked + input { text-decoration: line-through; color: var(--quiet) }
+#task-list button { width: 34px; height: 34px; font-size: 20px; color: var(--quiet) }
+#task-list button:hover { color: var(--cyan); background: var(--line); border-radius: 5px }
+#plan-note { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; resize: vertical }
+#plan-feedback { color: var(--hot) }
+#save-plan { width: 100% }
+@media (min-width: 701px) and (max-width: 1150px) {
+  nav { gap: 10px }
+  nav > * { gap: 6px }
+  .connection { font-size: 0; gap: 0; padding-right: 10px; margin-right: 4px }
+}
+@media (max-width: 470px) { nav svg { display: none } }
