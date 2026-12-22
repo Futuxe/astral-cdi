@@ -16,5 +16,6 @@
     <Content Include="..\core.mjs" Link="web\core.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\dashboard.mjs" Link="web\dashboard.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\mark.svg" Link="web\mark.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\assistant.mjs" Link="web\assistant.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

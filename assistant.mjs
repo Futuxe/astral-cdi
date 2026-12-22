@@ -1,0 +1,79 @@
+// Friendly commands map to the same finite set of actions as the palette.
+const phrases = new Map([
+  ['pc status', 'status'], ['pc info', 'status'], ['computer info', 'status'],
+  ['system status', 'status'], ['show status', 'status'], ['stan systemu', 'status'],
+  ['what time is it', 'time'], ['która godzina', 'time'], ['ktora godzina', 'time'],
+  ['what day is it', 'date'], ['today', 'date'], ['data', 'date'],
+  ['ustawienia', 'open settings'], ['projekty', 'open projects'], ['aktywność', 'open activity'],
+  ['show projects', 'open projects'], ['show activity', 'open activity'],
+  ['start timer', 'timer start'], ['pause timer', 'timer pause'], ['resume timer', 'timer start'],
+  ['reset timer', 'timer reset'], ['speak', 'open reader'], ['read aloud', 'open reader']
+]);
+
+export function interpret(input) {
+  const clean = input.trim().replace(/\s+/g, ' ').replace(/^astral[ ,]+/i, '');
+  const speech = clean.match(/^(?:say|speak|powiedz) (.+)$/i);
+  if (speech) return { action: 'reader', value: speech[1] };
+  const lower = clean.toLowerCase().replace(/[?!]$/, '');
+  const command = phrases.get(lower) ?? lower;
+  const panels = new Map([['status', 'status'], ['open status', 'status'], ['time', 'time'],
+    ['date', 'date'], ['open reader', 'reader']]);
+  if (panels.has(command)) return { action: panels.get(command) };
+  const duration = command.match(/^(?:start (?:a )?|set )?(5|25|50)[ -]min(?:ute)?s?(?: timer)?$/);
+  if (duration) return { action: 'duration', value: Number(duration[1]) };
+  return { command: command
+    .replace(/^(?:switch to|przełącz na) (?:workspace )?/, 'workspace ')
+    .replace(/^use (tiled|floating) layout$/, 'layout $1') };
+}
+
+export function plainSpeech(text) {
+  return text.replace(/\x60{3}[\s\S]*?(?:\x60{3}|$)/g, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+|[*_#\x60<>]/gi, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, 600);
+}
+
+// Never let a browser choose a cloud fallback for private text.
+export function localVoices(engine) {
+  return (engine?.getVoices() ?? []).filter(voice => voice.localService === true);
+}
+
+export function createReader(engine, Utterance, report) {
+  let current = null;
+  function cancel() {
+    if (!current) return;
+    current = null;
+    engine.cancel();
+    report('stopped');
+  }
+  return {
+    cancel,
+    get active() { return Boolean(current); },
+    read(text, id) {
+      const phrase = plainSpeech(text);
+      const voice = localVoices(engine).find(item => item.voiceURI === id);
+      if (!phrase || !voice || !Utterance) return false;
+      cancel();
+      try {
+        const job = new Utterance(phrase);
+        job.voice = voice;
+        job.lang = voice.lang;
+        const finish = state => {
+          if (current !== job) return;
+          current = null;
+          report(state);
+        };
+        job.onend = () => finish('finished');
+        job.onerror = () => finish('failed');
+        current = job;
+        report('speaking');
+        engine.speak(job);
+        return true;
+      } catch {
+        current = null;
+        report('failed');
+        return false;
+      }
+    }
+  };
+}

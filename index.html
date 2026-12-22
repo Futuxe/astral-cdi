@@ -46,7 +46,7 @@
         <button data-panel="activity"><svg><use href="#pulse"/></svg>Activity</button>
       </nav>
       <div class="utilities">
-        <span class="connection"><i></i><span id="connection">Online</span></span>
+        <button class="connection" data-panel="system" title="System status" aria-label="System status"><i></i><span id="connection">Online</span></button>
         <button class="icon" id="fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" hidden><svg><use href="#expand"/></svg></button>
         <button class="icon" id="settings" data-panel="preferences" aria-label="Settings" title="Settings"><svg><use href="#gear"/></svg></button>
       </div>
@@ -120,7 +120,9 @@
       </div>
     </div>
     <div class="dock">
-      <button id="search" aria-haspopup="dialog"><svg><use href="#command"/></svg>Search commands<kbd>Ctrl K</kbd></button>
+      <button class="quick-key" data-panel="system" aria-label="Quick actions" title="Quick actions"><svg><use href="#pulse"/></svg></button>
+      <button id="search" aria-haspopup="dialog"><svg><use href="#command"/></svg>Search or type a command<kbd>Ctrl K</kbd></button>
+      <button class="quick-key" data-panel="reader" aria-label="Read aloud" title="Read aloud"><svg><use href="#studio"/></svg></button>
     </div>
   </main>
 
@@ -133,9 +135,27 @@
 
   <dialog id="launcher" aria-labelledby="launcher-title">
     <div class="heading"><h2 id="launcher-title">Commands</h2><button data-close>Close</button></div>
-    <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Search actions or workspaces" autocomplete="off" maxlength="80">
+    <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Try “Astral, switch to Studio” or “PC info”" autocomplete="off" maxlength="80">
     <div id="launcher-results"></div>
     <p>↑ ↓ Navigate &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to close</p>
+  </dialog>
+  <dialog id="system" aria-labelledby="system-title">
+    <div class="heading"><h2 id="system-title">System status</h2><button data-close>Close</button></div>
+    <dl id="status-details"></dl>
+    <div class="quick-grid">
+      <button data-panel="reader">Read aloud</button><button data-panel="projects">Projects</button>
+      <button data-panel="activity">Activity log</button><button data-panel="preferences">Settings</button>
+      <button id="console-shortcut">Commands</button><button id="refresh-status">Refresh status</button>
+    </div>
+    <p>Try “what time is it?”, “25 minute timer”, or “powiedz dzień dobry” in Commands. All actions run locally.</p>
+  </dialog>
+  <dialog id="reader" aria-labelledby="reader-title">
+    <div class="heading"><h2 id="reader-title">Read aloud</h2><button data-close>Close</button></div>
+    <label>Local voice<select id="voices"></select></label>
+    <textarea id="speech-text" rows="4" maxlength="600" placeholder="Text to read aloud" aria-label="Text to read aloud"></textarea>
+    <div class="quick-grid"><button id="speak">Read aloud</button><button id="stop-speech" disabled>Stop</button></div>
+    <p id="reader-state" role="status"></p>
+    <p>Uses an installed voice. Closing this window stops playback and clears the text.</p>
   </dialog>
   <dialog id="projects" aria-labelledby="projects-title">
     <div class="heading"><h2 id="projects-title">Projects</h2><button data-close>Close</button></div>

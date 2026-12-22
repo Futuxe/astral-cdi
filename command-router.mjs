@@ -1,9 +1,13 @@
+import { interpret } from './assistant.mjs';
+
 const workspaces = new Map([['focus', 'Focus'], ['studio', 'Studio'], ['rest', 'Rest'], ['notes', 'Notes']]);
 const layouts = new Map([['tiled', 'Tiled'], ['floating', 'Floating']]);
 
 export function parseCommand(input) {
   if (typeof input !== 'string' || input.length > 80) return { ok: false, error: 'invalid_input' };
-  const command = input.trim().replace(/\s+/g, ' ').toLowerCase();
+  const intent = interpret(input);
+  if (intent.action) return { ok: true, ...intent };
+  const { command } = intent;
   if (command === 'open dashboard') return { ok: true, action: 'dashboard' };
   if (command === 'open projects') return { ok: true, action: 'projects' };
   if (command === 'open activity') return { ok: true, action: 'activity' };

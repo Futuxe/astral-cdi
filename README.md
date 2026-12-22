@@ -12,6 +12,20 @@ Astral runs alongside Explorer as a regular Windows app. The web demo and deskto
 - Open **Settings** to choose Ion blue or Sakura, disable sphere motion, or turn off the Space shortcut. The default motion setting follows the device. Only these preferences are stored locally under `astral-preferences`.
 - The web demo lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
 
+## Local assistant
+
+Use the pulse button beside the command palette to open quick actions and live session status. The sound wave button opens Read aloud. The command palette recognizes short English and Polish requests, with an optional “Astral” prefix.
+
+| Enter | Result |
+| --- | --- |
+| `PC info` or `stan systemu` | Show dashboard status and available local voices |
+| `switch to Studio` or `przełącz na Studio` | Change workspaces |
+| `start a 25-minute timer` | Start a supported preset when no timer is running |
+| `what time is it?` or `która godzina?` | Show the local time |
+| `say Good morning` or `powiedz Dzień dobry` | Open an editable preview for read-aloud |
+
+Review the text and choose **Read aloud** to start playback. Only voices identified as local by the browser are listed. If none are available, the rest of the dashboard still works. Stop or close the reader to cancel speech. Closing the reader clears its text. The log records playback state only. The parser and reader require no API keys, model calls, Windows settings changes, or extra permissions.
+
 ## Microphone and permissions
 
 Click **Push to talk** or press **Space** with the dashboard background focused. The microphone is optional. The desktop app asks for permission on each request. In a browser, permission is managed in site settings and capture requires HTTPS or localhost.

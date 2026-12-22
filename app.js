@@ -1,5 +1,6 @@
 import { createPushToTalk } from './ptt.mjs';
-import { dispatchCommand } from './command-router.mjs';
+import { createReader, localVoices } from './assistant.mjs';
+import { dispatchCommand, parseCommand } from './command-router.mjs';
 import { mountCore } from './core.mjs';
 import { createMeter, createTimer, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
 
@@ -113,12 +114,81 @@ document.addEventListener('visibilitychange', () => {
   else tick();
 });
 
+const engine = window.speechSynthesis;
+const reader = createReader(engine, window.SpeechSynthesisUtterance, state => {
+  const message = {
+    speaking: 'Reading aloud', finished: 'Reading complete', stopped: 'Reading stopped', failed: 'Local voice unavailable'
+  }[state];
+  $('#reader-state').textContent = message;
+  $('#stop-speech').disabled = state !== 'speaking';
+  $('#speak').disabled = state === 'speaking';
+  $('#voices').disabled = state === 'speaking';
+  log(message);
+});
+function refreshVoices() {
+  const voices = localVoices(engine);
+  const select = $('#voices');
+  const previous = select.value;
+  select.replaceChildren();
+  for (const voice of voices) {
+    const option = document.createElement('option');
+    option.value = voice.voiceURI;
+    option.textContent = voice.name + ' · ' + voice.lang;
+    select.append(option);
+  }
+  if (voices.some(voice => voice.voiceURI === previous)) select.value = previous;
+  if (reader.active) return;
+  select.disabled = $('#speak').disabled = !voices.length;
+  $('#reader-state').textContent = voices.length ? 'Ready to read on this device.' : 'No installed voice available in this browser.';
+}
+function drawStatus() {
+  const rows = [
+    ['Host', desktop ? 'Windows desktop' : 'Browser preview'],
+    ['Connection', navigator.onLine ? 'Online' : 'Offline'],
+    ['Workspace', workspace.name + ' · ' + workspace.layout],
+    ['Timer', $('#remaining').textContent + (timer.running ? ' running' : ' stopped')],
+    ['Microphone', ptt.state === 'idle' ? 'Off' : ptt.state],
+    ['Local voices', localVoices(engine).length],
+    ['Session', $('#uptime').textContent]
+  ];
+  const details = $('#status-details');
+  details.replaceChildren();
+  for (const [label, value] of rows) {
+    const name = document.createElement('dt');
+    const info = document.createElement('dd');
+    name.textContent = label;
+    info.textContent = value;
+    details.append(name, info);
+  }
+}
+$('#console-shortcut').addEventListener('click', openLauncher);
+$('#refresh-status').addEventListener('click', drawStatus);
+$('#speak').addEventListener('click', () => {
+  if (!reader.read($('#speech-text').value, $('#voices').value)) {
+    $('#reader-state').textContent = 'Enter readable text and select an available local voice.';
+  }
+});
+$('#stop-speech').addEventListener('click', reader.cancel);
+$('#reader').addEventListener('close', () => {
+  reader.cancel();
+  $('#speech-text').value = '';
+});
+engine?.addEventListener('voiceschanged', () => {
+  if ($('#reader').open) refreshVoices();
+  if ($('#system').open) drawStatus();
+});
+window.addEventListener('pagehide', reader.cancel);
+document.addEventListener('visibilitychange', () => { if (document.hidden) reader.cancel(); });
+
 function openPanel(id) {
   cancelAudio();
   const panel = document.getElementById(id);
   const current = $('dialog[open]');
   if (current === panel) return;
+  if (current?.id === 'reader') reader.cancel();
   current?.close();
+  if (id === 'system') drawStatus();
+  if (id === 'reader') refreshVoices();
   panel.showModal();
   if (id === 'preferences') log('Settings opened');
   if (id === 'projects') log('Projects opened');
@@ -177,6 +247,7 @@ function tick() {
     show('Focus timer complete.');
     drawTimer();
   } else if (timer.running) drawTimer();
+  if ($('#system').open) drawStatus();
 }
 
 function addProject(name, description, href) {
@@ -249,6 +320,15 @@ const handlers = {
     show(workspace.name + ' · ' + name + ' layout');
   },
   timer: controlTimer,
+  status: () => openPanel('system'),
+  time: () => { show('Local time · ' + $('#clock').textContent); log('Time checked'); },
+  date: () => { show($('#date').textContent); log('Date checked'); },
+  reader: (value = '') => { openPanel('reader'); $('#speech-text').value = value; $('#speech-text').focus(); },
+  duration(minutes) {
+    if (timer.running) { show('Pause the current timer first.'); return; }
+    timer.reset(minutes);
+    controlTimer('start');
+  },
   scanProjects: desktop ? requestScan : undefined
 };
 function run(command) {
@@ -264,6 +344,10 @@ for (const button of all('button[data-layout]')) button.addEventListener('click'
 function renderResults() {
   const actions = [
     ['Open dashboard', 'Home', 'open dashboard'],
+    ['System status', 'PC info and quick actions', 'status'],
+    ['Read aloud', 'Local voice', 'open reader'],
+    ['Show time', 'Local clock', 'time'],
+    ['Show date', 'Calendar', 'date'],
     ['Open projects', desktop ? 'Local folders' : 'Public projects', 'open projects'],
     ['Open activity', 'Session log', 'open activity'],
     ['Open settings', 'Theme and motion', 'open settings'],
@@ -274,11 +358,21 @@ function renderResults() {
     ['Reset timer', 'Focus timer', 'timer reset']
   ];
   if (desktop) actions.push(['Scan for projects', 'Choose a folder', 'scan projects']);
+  const exact = parseCommand(query.value);
+  const direct = exact.ok && typeof handlers[exact.action] === 'function';
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
-  for (const [title, detail, command] of actions) {
+  const directLabel = {
+    reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
+    status: 'System status', layout: 'Select layout', workspace: 'Switch workspace',
+    scanProjects: 'Choose a project folder', time: 'Show time', date: 'Show date',
+    dashboard: 'Open dashboard', activity: 'Open activity', projects: 'Open projects',
+    settings: 'Open settings', timer: 'Focus timer'
+  };
+  const choices = direct ? [[directLabel[exact.action], exact.action === 'reader' ? 'Local voice' : query.value, query.value]] : actions;
+  for (const [title, detail, command] of choices) {
     const words = [title, detail, command].join(' ').toLowerCase();
-    if (!terms.every(term => words.includes(term))) continue;
+    if (!direct && !terms.every(term => words.includes(term))) continue;
     const button = document.createElement('button');
     const label = document.createElement('span');
     const subtitle = document.createElement('small');
@@ -286,7 +380,10 @@ function renderResults() {
     subtitle.textContent = detail;
     button.className = 'result';
     button.append(label, subtitle);
-    button.addEventListener('click', () => { palette.close(); run(command); });
+    button.addEventListener('click', () => {
+      palette.close();
+      run(command);
+    });
     results.append(button);
   }
   if (!results.childElementCount) results.textContent = 'No matching commands.';
@@ -299,6 +396,7 @@ function openLauncher() {
   query.focus();
 }
 $('#search').addEventListener('click', openLauncher);
+palette.addEventListener('close', () => { query.value = ''; results.replaceChildren(); });
 query.addEventListener('input', renderResults);
 query.addEventListener('keydown', event => {
   if (event.isComposing) return;
@@ -324,7 +422,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     if (!event.repeat) openLauncher();
   }
-  if (event.key === 'Escape') cancelAudio();
+  if (event.key === 'Escape') { cancelAudio(); reader.cancel(); }
   if (event.code !== 'Space' || $('dialog[open]') || event.ctrlKey || event.altKey || event.metaKey) return;
   if (event.target.closest('button,a,input,textarea,select,[contenteditable]')) return;
   if (!preferences.shortcut) return;
