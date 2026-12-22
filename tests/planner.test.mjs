@@ -55,3 +55,32 @@ test('palette treats a draft as data and never forwards its contents to another 
   assert.equal(parseCommand('note').ok, false);
   assert.equal(parseCommand('workspace notes').action, 'workspace');
 });
+
+test('all eight panel layouts keep each widget visible and persist independently', async () => {
+  const { panelOrder } = await import('../dashboard.mjs');
+  const arrangements = new Set();
+  for (const mirror of [false, true]) {
+    for (const clockBelow of [false, true]) {
+      for (const timerBelow of [false, true]) {
+        const view = createWorkspace();
+        view.arrange({ mirror, clockBelow, timerBelow });
+        const order = panelOrder(view.positions).flat();
+        assert.deepEqual(order.slice().sort(), ['Clock', 'Plan', 'Timer', 'Workspaces']);
+        arrangements.add(order.join(' '));
+        view.select('Notes');
+        assert.deepEqual(panelOrder(view.positions), [['Clock', 'Workspaces'], ['Timer', 'Plan']]);
+        const restored = createWorkspace(JSON.stringify(view.snapshot()));
+        restored.select('Focus');
+        assert.deepEqual(panelOrder(restored.positions).flat(), order);
+      }
+    }
+  }
+  assert.equal(arrangements.size, 8);
+});
+
+test('layout and shortcut commands are bounded and do not accept arguments', () => {
+  assert.equal(parseCommand('help').action, 'shortcuts');
+  assert.equal(parseCommand('arrange panels').action, 'arrange');
+  assert.equal(parseCommand('arrange panels elsewhere').ok, false);
+  assert.equal(parseCommand('shortcuts change system').ok, false);
+});

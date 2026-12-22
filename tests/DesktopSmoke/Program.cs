@@ -92,6 +92,13 @@ internal static class Program
                       click('#reset-timer');
                       click('[data-space="Studio"]');
                       click('button[data-layout="floating"]');
+                      click('#arrange-open');
+                      click('#mirror');
+                      click('#clock-below');
+                      click('#timer-below');
+                      check($('#slot-a').textContent === 'Plan' && $('#slot-d').textContent === 'Clock', 'positions preview');
+                      click('#save-positions');
+                      check(document.documentElement.dataset.mirror === 'true', 'apply positions');
                       click('#search');
                       $('#launcher-query').value = 'task Ship a demo';
                       $('#launcher-query').dispatchEvent(new Event('input'));
@@ -111,9 +118,11 @@ internal static class Program
                       check($('#plan-stats').textContent === '1 of 1 done', 'task completion');
                       click('[data-space="Focus"]');
                       check($('#plan-stats').textContent === 'No tasks yet', 'workspace privacy');
+                      check(document.documentElement.dataset.mirror === 'false', 'independent positions');
                       click('[data-space="Studio"]');
                       check(document.documentElement.dataset.layout === 'floating', 'layout');
                       check($('#plan-preview').textContent === 'Studio cue', 'note');
+                      check(document.documentElement.dataset.clockBelow === 'true', 'saved positions');
                       click('#tab-log');
                       check(!$('#log-card').hidden && $('#recent-list').children.length === 3, 'log');
                       click('#settings');
@@ -121,6 +130,9 @@ internal static class Program
                       $('#theme').dispatchEvent(new Event('change', {bubbles: true}));
                       check(document.documentElement.dataset.theme === 'sakura', 'theme');
                       click('#preferences [data-close]');
+                      document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
+                      check($('#shortcuts').open, 'shortcuts');
+                      click('#shortcuts [data-close]');
                       click('#quiet-enter');
                       check(!$('#quiet-controls').hidden && getComputedStyle($('header')).display === 'none', 'focus mode');
                       click('#quiet-exit');
@@ -164,13 +176,15 @@ internal static class Program
                         const extraHeight = document.documentElement.scrollHeight - innerHeight;
                         const overlap = box('nav').right > box('.utilities').left + 1 ||
                             box('h1').right > box('nav').left + 1;
+                        const reordered = box('.right').left < box('.left').left &&
+                            box('.time').top > box('.spaces').top && box('.focus-timer').top > box('.recent').top;
                         const watch = ['#talk','#next-action','#date','#remaining','.timer-body','#focus-history'];
                         const clipped = watch.filter(s => {
                           const el = document.querySelector(s);
                           return el.scrollWidth > el.clientWidth + 2;
                         });
                         return {width: innerWidth, height: innerHeight, extraHeight,
-                          overflow, overlap, clipped, ok: overflow <= 1 && extraHeight <= 1 && !overlap && !clipped.length};
+                          overflow, overlap, reordered, clipped, ok: reordered && overflow <= 1 && extraHeight <= 1 && !overlap && !clipped.length};
                       })()
                       """);
                     Console.WriteLine("Layout " + layout);

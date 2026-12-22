@@ -1,13 +1,34 @@
 export const spaces = ['Focus', 'Studio', 'Rest', 'Notes'];
 export const validMinutes = minutes => Number.isInteger(minutes) && minutes >= 1 && minutes <= 90;
 
+export function panelOrder(options) {
+  const clock = ['Clock', 'Workspaces'];
+  const timer = ['Timer', 'Plan'];
+  if (options?.clockBelow === true) clock.reverse();
+  if (options?.timerBelow === true) timer.reverse();
+  return options?.mirror === true ? [timer, clock] : [clock, timer];
+}
+
+function arrangement(data) {
+  return {
+    mirror: data?.mirror === true,
+    clockBelow: data?.clockBelow === true,
+    timerBelow: data?.timerBelow === true
+  };
+}
+
 export function createWorkspace(raw) {
   let saved;
   try { saved = JSON.parse(raw); } catch { /* Start with a clean layout. */ }
   const layouts = new Map(spaces.map(name => [name, saved?.layouts?.[name] === 'Floating' ? 'Floating' : 'Tiled']));
+  const panels = new Map(spaces.map(name => [name, arrangement(saved?.panels?.[name])]));
   let current = layouts.has(saved?.name) ? saved.name : spaces[0];
   return {
-    snapshot() { return { name: current, layouts: Object.fromEntries(layouts) }; },
+    snapshot() {
+      return { name: current, layouts: Object.fromEntries(layouts), panels: Object.fromEntries(panels) };
+    },
+    get positions() { return { ...panels.get(current) }; },
+    arrange(data) { panels.set(current, arrangement(data)); },
     get name() { return current; },
     get layout() { return layouts.get(current); },
     select(name) {

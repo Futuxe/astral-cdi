@@ -64,7 +64,10 @@
           <div class="ruler" aria-hidden="true"></div>
         </section>
         <section class="panel spaces">
-          <h2><svg><use href="#layers"/></svg>Workspaces<span class="slashes"></span></h2>
+          <div class="timer-head">
+            <h2><svg><use href="#layers"/></svg>Workspaces</h2>
+            <button id="arrange-open" data-panel="arrange" title="Arrange panels (Alt+L)" aria-label="Arrange workspace panels"><svg><use href="#tile"/></svg></button>
+          </div>
           <div class="workspace-controls">
             <button data-space="Focus" aria-pressed="true"><svg><use href="#focus"/></svg>Focus<small>01</small></button>
             <button data-space="Studio" aria-pressed="false"><svg><use href="#studio"/></svg>Studio<small>02</small></button>
@@ -167,6 +170,38 @@
     </div>
   </footer>
 
+  <dialog id="arrange" aria-labelledby="arrange-title">
+    <div class="heading"><h2 id="arrange-title">Arrange panels</h2><button data-close>Cancel</button></div>
+    <div id="layout-preview" aria-label="Preview panel positions" aria-live="polite">
+      <span id="slot-a"></span><span id="slot-b"></span>
+      <span class="preview-core" aria-hidden="true"></span>
+      <span id="slot-c"></span><span id="slot-d"></span>
+    </div>
+    <label>Swap sides<input type="checkbox" id="mirror"></label>
+    <label>Clock below workspaces<input type="checkbox" id="clock-below"></label>
+    <label>Timer below plan<input type="checkbox" id="timer-below"></label>
+    <div class="quick-grid">
+      <button id="reset-positions">Default positions</button>
+      <button id="save-positions">Apply layout</button>
+    </div>
+    <p>These positions apply to this workspace. The sphere stays in the center.</p>
+  </dialog>
+  <dialog id="shortcuts" aria-labelledby="shortcut-title">
+    <div class="heading"><h2 id="shortcut-title">Keyboard shortcuts</h2><button data-close>Close</button></div>
+    <dl id="key-list">
+      <dt>Commands</dt><dd>Ctrl + K</dd>
+      <dt>Switch workspace</dt><dd>Alt + 1–4</dd>
+      <dt>Edit workspace plan</dt><dd>Alt + N</dd>
+      <dt>Save plan</dt><dd>Ctrl + Enter</dd>
+      <dt>Arrange panels</dt><dd>Alt + L</dd>
+      <dt>Focus view</dt><dd>Alt + F</dd>
+      <dt>Microphone shortcut</dt><dd>Space</dd>
+      <dt>Cancel or go back</dt><dd>Esc</dd>
+      <dt>Keyboard shortcuts</dt><dd>?</dd>
+    </dl>
+    <p>Space only activates the microphone on the dashboard background when the shortcut is enabled.</p>
+    <button class="text" id="help-command">Open commands <svg><use href="#arrow"/></svg></button>
+  </dialog>
   <dialog id="focus-report" aria-labelledby="report-title">
     <div class="heading"><h2 id="report-title">Focus history</h2><button data-close>Close</button></div>
     <div class="week-summary"><strong id="total"></strong><span id="sessions"></span></div>
@@ -197,6 +232,7 @@
     <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Try “Astral, switch to Studio” or “PC info”" autocomplete="off" maxlength="80">
     <div id="launcher-results"></div>
     <p>↑ ↓ Navigate &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to close</p>
+    <button class="text" data-panel="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
   </dialog>
   <dialog id="system" aria-labelledby="system-title">
     <div class="heading"><h2 id="system-title">System status</h2><button data-close>Close</button></div>
@@ -241,6 +277,7 @@
     <label>Space toggles microphone<input id="ptt-key" type="checkbox" checked></label>
     <label id="voice-mode-row" hidden>Microphone mode<select id="voice-mode"><option value="command">English commands</option><option value="levels">Visualizer only</option></select></label>
     <p>Appearance and shortcut preferences are saved on this device. Your plans and layouts are stored locally.</p>
+    <button class="text" data-panel="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
     <button class="text" data-panel="voice-info">How the microphone works<svg><use href="#arrow"/></svg></button>
   </dialog>
   <dialog id="voice-info" aria-labelledby="voice-title">

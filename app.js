@@ -6,7 +6,7 @@ import { createPushToTalk } from './ptt.mjs';
 import { briefing, createReader, localVoices, preferredVoice } from './assistant.mjs';
 import { dispatchCommand, parseCommand } from './command-router.mjs';
 import { mountCore } from './core.mjs';
-import { createMeter, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
+import { createMeter, createWorkspace, panelOrder, readPreferences, spaces } from './dashboard.mjs';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
@@ -301,6 +301,7 @@ function openPanel(id) {
   if (current?.id === 'reader') reader.cancel();
   current?.close();
   if (id === 'system') drawStatus();
+  if (id === 'arrange') previewLayout(workspace.positions);
   if (id === 'reader') refreshVoices();
   panel.showModal();
   if (id === 'preferences') log('Settings opened');
@@ -311,7 +312,40 @@ for (const button of all('[data-close]')) button.addEventListener('click', () =>
 
 const planner = mountPlanner({ $, workspace, storage, openPanel, log, show });
 
+function readLayout() {
+  return {
+    mirror: $('#mirror').checked,
+    clockBelow: $('#clock-below').checked,
+    timerBelow: $('#timer-below').checked
+  };
+}
+function previewLayout(options) {
+  $('#arrange-title').textContent = workspace.name + ' panels';
+  $('#mirror').checked = options.mirror;
+  $('#clock-below').checked = options.clockBelow;
+  $('#timer-below').checked = options.timerBelow;
+  const [left, right] = panelOrder(options);
+  $('#slot-a').textContent = left[0];
+  $('#slot-b').textContent = right[0];
+  $('#slot-c').textContent = left[1];
+  $('#slot-d').textContent = right[1];
+}
+$('#arrange').addEventListener('change', () => previewLayout(readLayout()));
+$('#reset-positions').addEventListener('click', () => previewLayout({ mirror: false, clockBelow: false, timerBelow: false }));
+$('#save-positions').addEventListener('click', () => {
+  workspace.arrange(readLayout());
+  const saved = storage.save('workspace', workspace.snapshot());
+  $('#arrange').close();
+  drawWorkspace();
+  log('Panel positions changed');
+  show(saved ? workspace.name + ' layout saved.' : 'Layout kept in this window only.');
+});
+$('#help-command').addEventListener('click', openLauncher);
 function drawWorkspace() {
+  const { mirror, clockBelow, timerBelow } = workspace.positions;
+  root.dataset.mirror = String(mirror);
+  root.dataset.clockBelow = String(clockBelow);
+  root.dataset.timerBelow = String(timerBelow);
   planner.display();
   const layout = workspace.layout.toLowerCase();
   root.dataset.layout = layout;
@@ -427,6 +461,8 @@ if (desktop) {
 
 const handlers = {
   plan: planner.edit,
+  arrange: () => openPanel('arrange'),
+  shortcuts: () => openPanel('shortcuts'),
   dashboard: () => window.scrollTo(0, 0),
   projects: () => openPanel('projects'),
   settings: () => openPanel('preferences'),
@@ -478,6 +514,8 @@ function renderResults() {
     ['Open projects', desktop ? 'Local folders' : 'Public projects', 'open projects'],
     ['Open activity', 'Session log', 'open activity'],
     ['Open settings', 'Theme and motion', 'open settings'],
+    ['Arrange panels', workspace.name + ' layout', 'arrange panels'],
+    ['Keyboard shortcuts', 'Help', 'shortcuts'],
     ...spaces.map(name => ['Switch to ' + name, 'Workspace', 'workspace ' + name]),
     ['Use tiled layout', 'Current workspace', 'layout tiled'],
     ['Use floating layout', 'Current workspace', 'layout floating'],
@@ -493,6 +531,7 @@ function renderResults() {
   results.replaceChildren();
   const directLabel = {
     quiet: 'Open focus view', history: 'Focus history',
+    arrange: 'Arrange panels', shortcuts: 'Keyboard shortcuts',
     plan: 'Edit ' + workspace.name + ' plan',
     briefing: 'Review workspace briefing', reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
     status: 'System status', layout: 'Select layout', workspace: 'Switch workspace',
@@ -554,10 +593,14 @@ document.addEventListener('keydown', event => {
     return;
   }
   if ($('#planner').open) return;
-  if (event.altKey && !event.ctrlKey && !event.metaKey && !$('dialog[open]')) {
-    if (/^[1-4]$/.test(event.key) || event.code === 'KeyN') {
+  if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
+    const action = event.altKey
+      ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
+        : { KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view' }[event.code]
+      : event.key === '?' ? 'shortcuts' : null;
+    if (action) {
       event.preventDefault();
-      if (!event.repeat) run(event.code === 'KeyN' ? 'open plan' : 'workspace ' + spaces[Number(event.key) - 1]);
+      if (!event.repeat) run(action);
       return;
     }
   }

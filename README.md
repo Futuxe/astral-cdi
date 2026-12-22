@@ -12,8 +12,8 @@ For a quick tour, press Ctrl+K, enter `task Review my build`, save the plan, the
 
 ## Dashboard
 
-- Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run.
-- Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout across restarts. Alt+1 through Alt+4 switch workspaces. These controls affect Astral panels only.
+- Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run. Press **?** on the dashboard for the keyboard guide.
+- Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout across restarts. Alt+1 through Alt+4 switch workspaces. Use **Alt+L** to swap sides or reverse the two panels on either side. Preview the layout before applying it, or select **Default positions** and apply to reset. These controls affect Astral panels only.
 - Choose a 5, 25, or 50 minute preset. Open History for a 1–90 minute custom timer, or type `17 minute timer`. Pause to change durations. The focus icon hides the side panels until you press Escape. The activity panel keeps the last 50 events in memory.
 - Open **Settings** to choose Ion blue, Sakura, Ember, or Violet, reduce rendering cost with Economy (15 FPS), disable motion with Still, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
 - The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning, or choose **Cancel scan** while the background check runs. Filter results by name or type. Cancelling leaves the last successful results in place. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.

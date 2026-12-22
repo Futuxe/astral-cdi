@@ -512,3 +512,53 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
 #project-help, #scan-feedback { overflow-wrap: anywhere }
 #project-list { margin-top: 12px; max-height: 38svh; overflow-y: auto }
 #scan-feedback { color: var(--cyan) }
+
+#arrange-open { color: var(--quiet); margin: -5px -5px -5px 0; width: 32px; height: 32px }
+#arrange-open:hover { color: var(--cyan) }
+#layout-preview {
+  background: var(--bg); border: 1px solid var(--line); padding: 18px; border-radius: 9px;
+  display: grid; grid-template-columns: 1fr minmax(50px, 30%) 1fr; gap: 8px; margin: 14px 0;
+}
+#layout-preview span:not(.preview-core) {
+  display: grid; place-items: center; padding: 12px 3px; border-radius: 4px; font-size: clamp(11px, 3vw, 13px);
+  color: var(--cyan); border: 1px solid var(--line); background: rgb(var(--accent) / .07);
+}
+.preview-core {
+  grid-area: 1 / 2 / 3 / 3; place-self: center; width: min(85%, 77px); aspect-ratio: 1; border-radius: 100%;
+  border: 1px dashed var(--cyan);
+  background: radial-gradient(circle, var(--ink) 1%, var(--cyan) 2%, rgb(var(--accent) / .13) 20%,
+    var(--line) 42%, var(--cyan) 44%, transparent 47% 54%, var(--line) 57%, transparent 59%);
+}
+#arrange .quick-grid { margin-top: 16px }
+#save-positions { background: rgb(var(--accent) / .1) }
+#key-list { display: grid; grid-template-columns: 1fr auto; gap: 14px; font-size: 14px }
+#key-list dd { font: 14px var(--mono); color: var(--cyan); text-align: right; margin: 0 }
+@media (min-width: 551px) {
+  [data-mirror=true] .stage .right { order: -1 }
+  [data-mirror=true] .stage .left { order: 1 }
+  [data-clock-below=true] .time, [data-timer-below=true] .focus-timer { order: 1 }
+}
+@media (min-width: 901px) {
+  :root[data-layout=floating] .stage .stack .panel { transform: none }
+  :root[data-layout=floating][data-clock-below=false] .stage .time,
+  :root[data-layout=floating][data-clock-below=true] .stage .spaces { transform: translateX(var(--offset)) }
+  :root[data-layout=floating][data-timer-below=false] .stage .focus-timer,
+  :root[data-layout=floating][data-timer-below=true] .stage .recent { transform: translateX(var(--offset)) }
+  .left, [data-mirror=true] .right { --offset: 5% }
+  .right, [data-mirror=true] .left { --offset: -5% }
+}
+@media (max-width: 550px) {
+  .stage .stack .panel { grid-row: auto }
+  .stage .time { order: 1 }
+  .stage .spaces { order: 2 }
+  .stage .focus-timer { order: 3 }
+  .stage .recent { order: 4 }
+  [data-clock-below=true] .stage .time { order: 2 }
+  [data-clock-below=true] .stage .spaces { order: 1 }
+  [data-timer-below=true] .stage .focus-timer { order: 4 }
+  [data-timer-below=true] .stage .recent { order: 3 }
+  [data-mirror=true] .stage .right .focus-timer { order: -2 }
+  [data-mirror=true] .stage .right .recent { order: -1 }
+  [data-mirror=true][data-timer-below=true] .stage .right .recent { order: -3 }
+  #layout-preview { padding: 10px; gap: 4px }
+}
