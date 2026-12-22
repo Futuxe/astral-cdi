@@ -82,3 +82,15 @@ test('briefing builds a local review draft, omitting notes, links and unrelated 
   assert.equal(parseCommand('Astral, give me a briefing').action, 'briefing');
   assert.equal(parseCommand('brief me').action, 'briefing');
 });
+
+test('a briefing distinguishes break time from goal progress', async () => {
+  const { briefing } = await import('../assistant.mjs');
+  const data = {
+    time: new Date(2026, 11, 22, 16, 5), space: 'Focus', plan: { count: 0 },
+    timer: { remaining: 150000, running: true, minutes: 5 }, minutesToday: 25,
+    series: { phase: 'rest', round: 1, total: 4 }, goal: 50
+  };
+  assert.match(briefing(data), /Break after round 1 of 4/);
+  assert.match(briefing(data), /25 minutes to your goal/);
+  assert.match(briefing({ ...data, minutesToday: 50 }), /Daily goal reached/);
+});

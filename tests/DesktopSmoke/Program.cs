@@ -208,6 +208,21 @@ internal static class Program
                       click('#quiet-exit');
                       click('#focus-history');
                       check($('#week').children.length === 7, 'week');
+                      $('#goal-minutes').value = '60';
+                      click('#goal-save');
+                      check(!$('#goal-progress').hidden && $('#goal-progress').max === 60, 'daily goal');
+                      click('#round-open');
+                      check($('#rounds').open && $('#round-preview').textContent.includes('100 min'), 'rounds preview');
+                      click('#round-start');
+                      check($('#timer-title').textContent === 'Focus 1/4', 'rounds started');
+                      check($('[data-minutes]').disabled && $('#custom-start').disabled, 'protect rounds');
+                      click('#run-timer');
+                      click('#quiet-enter');
+                      check($('#quiet-caption').textContent === 'Focus 1/4', 'rounds in focus view');
+                      click('#quiet-exit');
+                      click('#reset-timer');
+                      check($('#timer-title').textContent === 'Focus timer' && !$('#custom-start').disabled, 'end rounds');
+                      click('#focus-history');
                       $('#custom-minutes').value = '17';
                       click('#custom-start');
                       check($('#remaining').textContent === '17:00', 'custom timer');
@@ -253,6 +268,7 @@ internal static class Program
                 Console.WriteLine("Restored plan, theme, timer, Windows metrics " + resumed);
                 var reminder = await view.ExecuteScriptAsync("""
                   (() => {
+                    if (document.querySelector('#goal-progress').max !== 60) return 'goal lost';
                     document.querySelector('#clock-open').click();
                     const clocks = document.querySelector('#city-list').textContent;
                     if (!clocks.includes('Warsaw') || clocks.includes('Berlin')) return 'clocks lost';

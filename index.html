@@ -129,7 +129,7 @@
             </div>
             <div class="timer-actions">
               <button id="run-timer"><svg><use href="#play"/></svg><span>Start</span></button>
-              <button id="reset-timer"><svg><use href="#reset"/></svg>Reset</button>
+              <button id="reset-timer"><svg><use href="#reset"/></svg><span id="reset-label">Reset</span></button>
             </div>
           </div>
           <div id="presets" role="group" aria-label="Timer duration">
@@ -137,7 +137,7 @@
             <button data-minutes="25" aria-pressed="true">25 min</button>
             <button data-minutes="50" aria-pressed="false">50 min</button>
           </div>
-          <button id="focus-history" class="text" title="Set a custom timer or see seven days of focus history">
+          <button id="focus-history" class="text" title="Focus rounds, daily goal, custom timer and seven-day history">
             <span id="today">0 min today</span><span>History <span aria-hidden="true">↗</span></span>
           </button>
         </section>
@@ -211,6 +211,7 @@
       <dt id="mini-shortcut" hidden>Mini timer</dt><dd id="mini-key" hidden>Alt + M</dd>
       <dt>Focus sounds</dt><dd>Alt + S</dd>
       <dt>Reminders</dt><dd>Alt + R</dd>
+      <dt>Focus rounds</dt><dd>Alt + T</dd>
       <dt>World clocks</dt><dd>Alt + W</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
@@ -223,11 +224,35 @@
     <div class="heading"><h2 id="report-title">Focus history</h2><button data-close>Close</button></div>
     <div class="week-summary"><strong id="total"></strong><span id="sessions"></span></div>
     <ul id="week" aria-label="Minutes completed each day"></ul>
-    <p>Completed sessions over the last seven days. Only daily totals are kept on this device.</p>
+    <p>Seven days of completed focus time. Breaks are excluded.</p>
+    <div class="goal-row">
+      <label for="goal-minutes">Daily goal</label>
+      <input type="number" id="goal-minutes" min="0" max="720" step="1" required aria-describedby="goal-help">
+      <span>min</span><button id="goal-save">Save</button>
+    </div>
+    <progress id="goal-progress" aria-label="Daily goal progress" hidden></progress>
+    <p id="goal-help"><span id="goal-message" role="status"></span> Set 0 to turn off your goal.</p>
+    <button class="text" id="round-open">Set up focus rounds</button>
     <div class="plan-summary"><label for="custom-minutes">Custom timer</label><small id="current-session"></small></div>
     <div class="composer"><input type="number" id="custom-minutes" min="1" max="90" step="1" required>
       <span>min</span><button class="primary" id="custom-start">Start timer</button></div>
-    <p>Choose 1 to 90 minutes. Pause a running timer before starting a new one.</p>
+    <p>Choose 1 to 90 minutes. Pause a single timer or end rounds to start a new one.</p>
+  </dialog>
+  <dialog id="rounds" aria-labelledby="rounds-title">
+    <div class="heading"><h2 id="rounds-title">Focus rounds</h2><button data-close>Close</button></div>
+    <div class="round-inputs">
+      <label>Focus (min)<input type="number" id="round-work" min="1" max="90" value="25" step="1" required></label>
+      <label>Break (min)<input type="number" id="round-rest" min="1" max="30" value="5" step="1" required></label>
+      <label>Rounds<input type="number" id="round-count" min="2" max="8" value="4" step="1" required></label>
+    </div>
+    <p id="round-preview"></p>
+    <p id="round-status" role="status"></p>
+    <div class="answer-actions">
+      <button id="round-start" class="primary">Start rounds</button>
+      <button id="round-skip" hidden>Skip break</button>
+      <button id="round-end" hidden>End rounds</button>
+    </div>
+    <p>Use Start on the timer for each new phase. Only finished focus rounds count toward your daily goal. End rounds at any time to return to a single timer.</p>
   </dialog>
   <dialog id="planner" aria-labelledby="planner-title">
     <div class="heading"><h2 id="planner-title">Workspace plan</h2><button data-close>Cancel</button></div>

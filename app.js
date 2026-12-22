@@ -278,7 +278,7 @@ function prepareBriefing() {
   focus.tick();
   readDraft(briefing({
     time: new Date(), space: workspace.name, plan: planner.current(),
-    timer, minutesToday: focus.minutesToday()
+    timer, minutesToday: focus.minutesToday(), series: focus.series, goal: focus.goal
   }));
   log('Briefing prepared');
 }
@@ -502,6 +502,7 @@ const handlers = {
   timer: focus.control,
   duration: focus.duration,
   history: focus.report,
+  rounds: focus.rounds,
   quiet: () => focus.quiet(true),
   status: () => openPanel('system'),
   time: () => { show('Local time · ' + $('#clock').textContent); log('Time checked'); },
@@ -544,7 +545,8 @@ function renderResults() {
     timer.running ? ['Pause timer', 'Focus timer', 'timer pause'] : ['Start timer', timer.minutes + ' min', 'timer start'],
     ['Reset timer', 'Focus timer', 'timer reset'],
     ['Focus view', 'Hide distractions', 'focus view'],
-    ['Focus history', 'Custom timer · 1 to 90 min', 'focus history']
+    ['Focus rounds', 'Pomodoro · Focus and breaks', 'focus rounds'],
+    ['Focus history', 'Custom timer and daily goal', 'focus history']
   ];
   if (desktop) actions.push(
     ['Mini timer', 'Always on top · Alt+M', 'mini timer'],
@@ -564,7 +566,7 @@ function renderResults() {
     sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
-    quiet: 'Open focus view', history: 'Focus history',
+    rounds: 'Review focus rounds', quiet: 'Open focus view', history: 'Focus history',
     arrange: 'Arrange panels', shortcuts: 'Keyboard shortcuts',
     plan: 'Edit ' + workspace.name + ' plan',
     briefing: 'Review workspace briefing', reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
@@ -647,7 +649,7 @@ document.addEventListener('keydown', event => {
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

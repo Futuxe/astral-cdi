@@ -86,7 +86,7 @@ export function createReader(engine, Utterance, report) {
 }
 
 // Generate a plain-text draft only. The reader needs a separate user action.
-export function briefing({ time, space, plan, timer, minutesToday }) {
+export function briefing({ time, space, plan, timer, minutesToday, series, goal }) {
   const hour = time.getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const lines = [
@@ -100,11 +100,14 @@ export function briefing({ time, space, plan, timer, minutesToday }) {
     const next = plainSpeech(plan.next);
     if (next) lines.push('Up next, ' + next + '.');
   }
+  if (series) lines.push((series.phase === 'rest' ? 'Break after round ' : 'Focus round ') + series.round + ' of ' + series.total + '.');
   const left = Math.ceil(timer.remaining / 60000);
   if (!left) lines.push('Your timer is complete.');
   else if (timer.running || timer.remaining < timer.minutes * 60000) {
     lines.push('The timer is ' + (timer.running ? 'running' : 'paused') + ' with ' + left + (left === 1 ? ' minute left.' : ' minutes left.'));
   }
   lines.push('You’ve completed ' + minutesToday + (minutesToday === 1 ? ' minute' : ' minutes') + ' of focus today.');
+  if (goal > 0) lines.push(minutesToday >= goal ? 'Daily goal reached.' :
+    (goal - minutesToday) + (goal - minutesToday === 1 ? ' minute' : ' minutes') + ' to your goal.');
   return lines.join(' ');
 }

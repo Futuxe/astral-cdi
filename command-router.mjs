@@ -33,6 +33,7 @@ export function parseCommand(input) {
   if (command === 'open activity') return { ok: true, action: 'activity' };
   if (command === 'open settings') return { ok: true, action: 'settings' };
   if (['focus view', 'open focus view', 'quiet mode'].includes(command)) return { ok: true, action: 'quiet' };
+  if (['focus rounds', 'rounds', 'pomodoro'].includes(command)) return { ok: true, action: 'rounds' };
   if (['focus history', 'timer history', 'custom timer'].includes(command)) return { ok: true, action: 'history' };
   const timer = command.match(/^timer (start|pause|reset)$/);
   if (timer) return { ok: true, action: 'timer', value: timer[1] };

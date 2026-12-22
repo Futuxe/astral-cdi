@@ -13,10 +13,25 @@ export function week(now, history) {
   });
 }
 
+function validSeries(series) {
+  return validMinutes(series?.work) && Number.isInteger(series.rest) && series.rest >= 1 && series.rest <= 30 &&
+    Number.isInteger(series.total) && series.total >= 2 && series.total <= 8;
+}
+function restoreSeries(saved, timer) {
+  if (!validSeries(saved) || !Number.isInteger(saved.round) || saved.round < 1 || saved.round > saved.total ||
+      !['work', 'rest'].includes(saved.phase) || (saved.round === saved.total && saved.phase === 'rest') ||
+      timer.minutes !== saved[saved.phase] || (!timer.running && !timer.remaining)) return null;
+  const { work, rest, total, round, phase } = saved;
+  return { work, rest, total, round, phase };
+}
+const validGoal = n => Number.isInteger(n) && n >= 0 && n <= 720;
+
 export function createFocus(raw, now = Date.now) {
   let saved;
   try { saved = JSON.parse(raw); } catch { /* Start a new focus record. */ }
   const timer = createTimer(now, saved?.timer);
+  let series = restoreSeries(saved?.series, timer);
+  let goal = validGoal(saved?.goal) ? saved.goal : 0;
   const history = {};
   for (const { date, minutes, count } of week(now(), saved?.history ?? {})) {
     if (Number.isInteger(minutes) && minutes > 0 && minutes <= 10080 &&
@@ -26,21 +41,61 @@ export function createFocus(raw, now = Date.now) {
     const dates = week(now(), history).map(entry => entry.date);
     for (const date of Object.keys(history)) if (!dates.includes(date)) delete history[date];
   }
+  function nextRound() {
+    series.round++;
+    series.phase = 'work';
+    timer.reset(series.work);
+  }
   return {
     timer,
+    get series() { return series ? { ...series } : null; },
+    get goal() { return goal; },
+    setGoal(minutes) {
+      if (!validGoal(minutes)) throw new RangeError('goal');
+      goal = minutes;
+    },
+    get canStartSeries() {
+      return !series && !timer.running && (!timer.remaining || timer.remaining === timer.minutes * 60000);
+    },
+    startSeries(options) {
+      if (!this.canStartSeries || !validSeries(options)) return false;
+      const { work, rest, total } = options;
+      series = { work, rest, total, round: 1, phase: 'work' };
+      timer.reset(work);
+      timer.start();
+      return true;
+    },
+    skipRest() {
+      if (series?.phase !== 'rest') return false;
+      nextRound();
+      return true;
+    },
+    reset() {
+      timer.reset(series?.work ?? timer.minutes);
+      series = null;
+    },
     days: () => week(now(), history),
     snapshot() {
       prune();
-      return { timer: timer.snapshot(), history: structuredClone(history) };
+      return { timer: timer.snapshot(), history: structuredClone(history), series: this.series, goal };
     },
     complete() {
       if (!timer.running) return false;
       const end = timer.snapshot().deadline;
       if (!timer.finishIfDue()) return false;
+      // Schedule only the next phase. The user starts it explicitly.
+      if (series?.phase === 'rest') {
+        nextRound();
+        return true;
+      }
       const date = dateKey(new Date(end));
       const total = history[date] ?? { minutes: 0, count: 0 };
       history[date] = { minutes: total.minutes + timer.minutes, count: total.count + 1 };
       prune();
+      if (series && series.round < series.total) {
+        series.phase = 'rest';
+        timer.reset(series.rest);
+      } else series = null;
       return true;
     }
   };
@@ -65,7 +120,13 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
     const days = focus.days();
     const last = days.at(-1);
     today = last.date;
-    $('#today').textContent = last.minutes + ' min today';
+    const remaining = focus.goal - last.minutes;
+    $('#today').textContent = last.minutes + (focus.goal ? ' / ' + focus.goal + ' min' : ' min today');
+    $('#goal-progress').hidden = !focus.goal;
+    $('#goal-progress').max = focus.goal || 1;
+    $('#goal-progress').value = Math.min(focus.goal, last.minutes);
+    $('#goal-message').textContent = !focus.goal ? 'No daily goal.' :
+      remaining <= 0 ? 'Daily goal reached.' : remaining + ' min to go today.';
     $('#total').textContent = days.reduce((sum, day) => sum + day.minutes, 0) + ' min';
     const count = days.reduce((sum, day) => sum + day.count, 0);
     $('#sessions').textContent = count + (count === 1 ? ' session' : ' sessions');
@@ -88,6 +149,8 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
     }
   }
   function draw() {
+    const series = focus.series;
+    const phase = series ? (series.phase === 'rest' ? 'Break ' : 'Focus ') + series.round + '/' + series.total : '';
     const seconds = Math.ceil(timer.remaining / 1000);
     const total = timer.minutes * 60;
     const time = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
@@ -96,25 +159,34 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
     $('#progress').setAttribute('stroke-dashoffset', 100 * (1 - seconds / total));
     $('#run-timer span').textContent = $('#quiet-toggle').textContent = action;
     $('#run-timer use').setAttribute('href', timer.running ? '#pause' : '#play');
-    $('#current-session').textContent = timer.minutes + ' min · ' + (timer.running ? 'Running' : !seconds ? 'Complete' : seconds < total ? 'Paused' : 'Ready');
-    $('#custom-minutes').disabled = $('#custom-start').disabled = timer.running;
+    $('#current-session').textContent = (phase ? phase + ' · ' : '') + timer.minutes + ' min · ' + (timer.running ? 'Running' : !seconds ? 'Complete' : seconds < total ? 'Paused' : 'Ready');
+    $('#custom-minutes').disabled = $('#custom-start').disabled = timer.running || Boolean(series);
+    $('#reset-label').textContent = series ? 'End' : 'Reset';
+    $('#reset-timer').title = series ? 'End rounds and reset the timer' : 'Reset timer';
+    $('#round-open').textContent = series ? 'Manage focus rounds' : 'Set up focus rounds';
+    if ($('#rounds').open) drawRounds();
     $('#quiet-progress').value = seconds / total;
-    $('#quiet-caption').textContent = timer.running ? 'Focus in progress' : !seconds ? 'Session complete' : seconds < total ? 'Session paused' : 'Ready to focus';
-    $('#timer-title').textContent = !seconds ? 'Time’s up' : 'Focus timer';
+    $('#quiet-caption').textContent = phase || (timer.running ? 'Focus in progress' : !seconds ? 'Session complete' : seconds < total ? 'Session paused' : 'Ready to focus');
+    $('#timer-title').textContent = phase || (!seconds ? 'Time’s up' : 'Focus timer');
     document.title = timer.running ? time + ' · Astral' : title;
     for (const button of all('[data-minutes]')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.minutes) === timer.minutes));
-      button.disabled = timer.running;
+      button.disabled = timer.running || Boolean(series);
     }
   }
   function tick() {
+    const completed = focus.series;
+    const minutes = timer.minutes;
     if (focus.complete()) {
       persist();
       history();
       onComplete?.();
-      log(timer.minutes + ' min complete');
-      show('Focus timer complete. Time for a break.');
-      $('#focus-announcement').textContent = 'Focus timer complete.';
+      const message = !completed ? 'Focus timer complete. Time for a break.' :
+        !focus.series ? 'All focus rounds complete.' : completed.phase === 'rest' ?
+        'Break complete. Start the next round when ready.' : 'Round complete. Start your break when ready.';
+      log(completed ? message : minutes + ' min complete');
+      show(message);
+      $('#focus-announcement').textContent = message;
       draw();
     } else if (timer.running) draw();
     if (dateKey(new Date()) !== today) history();
@@ -125,14 +197,16 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
     if (action === 'pause' && !timer.running) { show('Timer is not running.'); return; }
     if (action === 'start') timer.start();
     if (action === 'pause') timer.pause();
-    if (action === 'reset') timer.reset();
+    const endingSeries = action === 'reset' && focus.series;
+    if (action === 'reset') focus.reset();
     $('#focus-announcement').textContent = '';
-    log({ start: 'Timer started', pause: 'Timer paused', reset: 'Timer reset' }[action]);
+    log(endingSeries ? 'Focus rounds ended' : { start: 'Timer started', pause: 'Timer paused', reset: 'Timer reset' }[action]);
     persist();
     draw();
   }
   function duration(minutes) {
     tick();
+    if (focus.series) { show('End focus rounds before choosing a timer.'); return; }
     if (timer.running) { show('Pause the current timer first.'); return; }
     timer.reset(minutes);
     control('start');
@@ -141,8 +215,71 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
     tick();
     history();
     $('#custom-minutes').value = timer.minutes;
+    $('#goal-minutes').value = focus.goal;
     openPanel('focus-report');
   }
+  const fields = [$('#round-work'), $('#round-rest'), $('#round-count')];
+  function options() {
+    const [work, rest, total] = fields.map(field => field.valueAsNumber);
+    return { work, rest, total };
+  }
+  function drawRounds() {
+    const series = focus.series;
+    const { work, rest, total } = options();
+    for (const field of fields) field.disabled = Boolean(series);
+    $('#round-start').hidden = Boolean(series);
+    $('#round-start').disabled = !focus.canStartSeries || !validSeries({ work, rest, total });
+    $('#round-end').hidden = !series;
+    $('#round-skip').hidden = series?.phase !== 'rest';
+    $('#round-preview').textContent = validSeries({ work, rest, total }) ?
+      work * total + ' min of focus · ' + rest * (total - 1) + ' min of breaks' :
+      'Use 1–90 minutes of focus, 1–30 minutes of rest and 2–8 rounds.';
+    $('#round-status').textContent = series ? $('#current-session').textContent :
+      focus.canStartSeries ? '' : 'Finish or reset the current timer to begin rounds.';
+  }
+  function rounds() {
+    tick();
+    const series = focus.series;
+    if (series) {
+      fields[0].value = series.work;
+      fields[1].value = series.rest;
+      fields[2].value = series.total;
+    }
+    drawRounds();
+    openPanel('rounds');
+  }
+  for (const field of fields) field.addEventListener('input', drawRounds);
+  $('#round-open').addEventListener('click', rounds);
+  $('#round-start').addEventListener('click', () => {
+    tick();
+    if (!focus.startSeries(options())) { drawRounds(); return; }
+    $('#rounds').close();
+    $('#focus-announcement').textContent = 'Focus rounds started.';
+    persist();
+    draw();
+    log('Focus rounds started');
+  });
+  $('#round-skip').addEventListener('click', () => {
+    tick();
+    if (!focus.skipRest()) return;
+    $('#rounds').close();
+    $('#focus-announcement').textContent = 'Break skipped.';
+    persist();
+    draw();
+    log('Break skipped');
+  });
+  $('#round-end').addEventListener('click', () => {
+    $('#rounds').close();
+    control('reset');
+  });
+  $('#goal-save').addEventListener('click', () => {
+    const input = $('#goal-minutes');
+    if (!validGoal(input.valueAsNumber)) { input.reportValidity(); return; }
+    focus.setGoal(input.valueAsNumber);
+    persist();
+    history();
+    log(focus.goal ? 'Daily goal updated' : 'Daily goal disabled');
+  });
   function quiet(on) {
     cancelAudio();
     root.dataset.quiet = on ? 'on' : 'off';
@@ -159,14 +296,14 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
   }
   $('#reset-timer').addEventListener('click', () => control('reset'));
   for (const button of all('[data-minutes]')) button.addEventListener('click', () => {
-    if (timer.running) return;
+    if (timer.running || focus.series) return;
     timer.reset(Number(button.dataset.minutes));
     persist();
     draw();
     log(timer.minutes + ' minute timer selected');
   });
   $('#custom-start').addEventListener('click', () => {
-    if (timer.running) return;
+    if (timer.running || focus.series) return;
     const input = $('#custom-minutes');
     if (!validMinutes(input.valueAsNumber)) { input.reportValidity(); return; }
     $('#focus-report').close();
@@ -177,5 +314,10 @@ export function mountFocus({ $, all, storage, openPanel, show, log, cancelAudio,
   });
   history();
   draw();
-  return { tick, control, duration, report, quiet, timer, minutesToday: () => focus.days().at(-1).minutes };
+  return {
+    tick, control, duration, report, rounds, quiet, timer,
+    get series() { return focus.series; },
+    get goal() { return focus.goal; },
+    minutesToday: () => focus.days().at(-1).minutes
+  };
 }

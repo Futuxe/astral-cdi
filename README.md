@@ -24,6 +24,12 @@ Press **Alt+M** or use the mini-window icon on the timer. The small timer shares
 
 Type `open apps` in Commands or choose **Windows apps** in System status. The chooser supports Calculator, Notepad, and Paint. Typing an app name selects it in the chooser. Choose the app and confirm the Windows prompt to launch it. No files or arguments are passed. If an app is missing, Astral reports that and leaves the system unchanged.
 
+## Focus rounds and goals
+
+Open **Alt+T** or type `pomodoro`. Choose 2–8 rounds, 1–90 minutes of focus, and 1–30 minutes per break. Starting a series requires an idle timer. Finish or reset an existing session first. After each phase, press **Start** when ready to continue. You can also use **Skip break** in Alt+T, or **End** on the timer to stop the series. Only completed focus intervals add to your totals.
+
+Open **History** below the timer to set a daily goal in minutes, up to 720. Set it to zero to disable it. Rounds, goal and timer state are saved locally. Your briefing includes the current phase and progress toward your goal.
+
 ## Focus sounds
 
 Use **Alt+S** or the headphone icon. Choose Rain, Surf, Drift or Brown noise and press **Play sound**. Astral generates the sounds locally. They fade during microphone use and read-aloud playback. Stop playback from the headphone panel, the `stop sound` command, or Alt+S in mini mode.
