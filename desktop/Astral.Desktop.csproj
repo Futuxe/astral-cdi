@@ -20,5 +20,7 @@
     <Content Include="..\assistant.mjs" Link="web\assistant.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\voice.mjs" Link="web\voice.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\planner.mjs" Link="web\planner.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\focus.mjs" Link="web\focus.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\resources.mjs" Link="web\resources.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

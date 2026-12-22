@@ -1,10 +1,12 @@
+import { monitor } from './resources.mjs';
+import { mountFocus } from './focus.mjs';
 import { mountPlanner } from './planner.mjs';
 import { createVoiceSession, spokenPhrases } from './voice.mjs';
 import { createPushToTalk } from './ptt.mjs';
 import { createReader, localVoices, preferredVoice } from './assistant.mjs';
 import { dispatchCommand, parseCommand } from './command-router.mjs';
 import { mountCore } from './core.mjs';
-import { createMeter, createTimer, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
+import { createMeter, createWorkspace, readPreferences, spaces } from './dashboard.mjs';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
@@ -22,7 +24,7 @@ const storage = {
   }
 };
 const workspace = createWorkspace(storage.load('workspace'));
-const timer = createTimer();
+
 const meter = createMeter(window.AudioContext);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const setCore = mountCore($('#core'), () => voice.level || meter.level());
@@ -218,10 +220,12 @@ function refreshVoices() {
   select.disabled = $('#speak').disabled = !voices.length;
   $('#reader-state').textContent = voices.length ? 'Ready to read on this device.' : 'No installed voice available in this browser.';
 }
+const getResources = monitor({ desktop, $, refresh: drawStatus });
 function drawStatus() {
   const rows = [
     ['Host', desktop ? 'Windows desktop' : 'Browser preview'],
     ['Connection', navigator.onLine ? 'Online' : 'Offline'],
+    ...getResources(),
     ['Workspace', workspace.name + ' · ' + workspace.layout],
     ['Timer', $('#remaining').textContent + (timer.running ? ' running' : ' stopped')],
     ['Microphone', ptt.state === 'idle' ? 'Off' : ptt.state],
@@ -287,32 +291,8 @@ function drawWorkspace() {
   }
 }
 
-function drawTimer() {
-  const seconds = Math.ceil(timer.remaining / 1000);
-  $('#remaining').textContent = pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
-  $('#progress').setAttribute('stroke-dashoffset', 100 * (1 - seconds / (timer.minutes * 60)));
-  $('#run-timer span').textContent = timer.running ? 'Pause' : seconds && seconds < timer.minutes * 60 ? 'Resume' : 'Start';
-  $('#run-timer use').setAttribute('href', timer.running ? '#pause' : '#play');
-  for (const button of all('[data-minutes]')) {
-    button.setAttribute('aria-pressed', String(Number(button.dataset.minutes) === timer.minutes));
-    button.disabled = timer.running;
-  }
-}
-function controlTimer(action) {
-  if (action === 'start') timer.start();
-  if (action === 'pause') timer.pause();
-  if (action === 'reset') timer.reset();
-  log({ start: 'Timer started', pause: 'Timer paused', reset: 'Timer reset' }[action]);
-  drawTimer();
-}
-$('#run-timer').addEventListener('click', () => controlTimer(timer.running ? 'pause' : 'start'));
-$('#reset-timer').addEventListener('click', () => controlTimer('reset'));
-for (const button of all('[data-minutes]')) button.addEventListener('click', () => {
-  if (timer.running) return;
-  timer.reset(Number(button.dataset.minutes));
-  drawTimer();
-  log(timer.minutes + ' minute timer selected');
-});
+const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio });
+const { timer } = focus;
 
 function tick() {
   const now = new Date();
@@ -322,11 +302,7 @@ function tick() {
   $('.ruler').style.setProperty('--day', (now.getHours() * 60 + now.getMinutes()) / 14.4 + '%');
   const up = Math.floor((performance.now() - session) / 1000);
   $('#uptime').textContent = [Math.floor(up / 3600), Math.floor(up / 60) % 60, up % 60].map(pad).join(':');
-  if (timer.finishIfDue()) {
-    log('Timer complete');
-    show('Focus timer complete.');
-    drawTimer();
-  } else if (timer.running) drawTimer();
+  focus.tick();
   if ($('#system').open) drawStatus();
 }
 
@@ -402,16 +378,14 @@ const handlers = {
     log(name + ' layout selected');
     show(workspace.name + ' · ' + name + ' layout');
   },
-  timer: controlTimer,
+  timer: focus.control,
+  duration: focus.duration,
+  history: focus.report,
+  quiet: () => focus.quiet(true),
   status: () => openPanel('system'),
   time: () => { show('Local time · ' + $('#clock').textContent); log('Time checked'); },
   date: () => { show($('#date').textContent); log('Date checked'); },
   reader: (value = '') => { openPanel('reader'); $('#speech-text').value = value; $('#speech-text').focus(); },
-  duration(minutes) {
-    if (timer.running) { show('Pause the current timer first.'); return; }
-    timer.reset(minutes);
-    controlTimer('start');
-  },
   scanProjects: desktop ? requestScan : undefined
 };
 function run(command) {
@@ -439,7 +413,9 @@ function renderResults() {
     ['Use tiled layout', 'Current workspace', 'layout tiled'],
     ['Use floating layout', 'Current workspace', 'layout floating'],
     timer.running ? ['Pause timer', 'Focus timer', 'timer pause'] : ['Start timer', timer.minutes + ' min', 'timer start'],
-    ['Reset timer', 'Focus timer', 'timer reset']
+    ['Reset timer', 'Focus timer', 'timer reset'],
+    ['Focus view', 'Hide distractions', 'focus view'],
+    ['Focus history', 'Custom timer · 1 to 90 min', 'focus history']
   ];
   if (desktop) actions.push(['Scan for projects', 'Choose a folder', 'scan projects']);
   const exact = parseCommand(query.value);
@@ -447,6 +423,7 @@ function renderResults() {
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
   const directLabel = {
+    quiet: 'Open focus view', history: 'Focus history',
     plan: 'Edit ' + workspace.name + ' plan',
     reader: 'Review text before reading', duration: 'Start ' + exact.value + ' minute timer',
     status: 'System status', layout: 'Select layout', workspace: 'Switch workspace',
@@ -503,6 +480,10 @@ results.addEventListener('keydown', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing) return;
+  if (root.dataset.quiet === 'on' && !$('dialog[open]')) {
+    if (event.key === 'Escape') focus.quiet(false);
+    return;
+  }
   if ($('#planner').open) return;
   if (event.altKey && !event.ctrlKey && !event.metaKey && !$('dialog[open]')) {
     if (/^[1-4]$/.test(event.key) || event.code === 'KeyN') {
@@ -547,7 +528,6 @@ if (document.fullscreenEnabled && !desktop) {
 updatePreferences();
 showConnection();
 drawWorkspace();
-drawTimer();
 tick();
 setInterval(tick, 1000);
 log('Dashboard loaded');

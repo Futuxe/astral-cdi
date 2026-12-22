@@ -10,6 +10,7 @@ public partial class MainWindow : Window
 {
     private const string AppHost = "astral-app.test";
 
+    private readonly ResourceSampler resources = new();
     private readonly VoiceSession voice;
     private bool closed;
     private bool prompting;
@@ -34,7 +35,12 @@ public partial class MainWindow : Window
         Loaded -= OnLoaded;
         try
         {
+            // Keep the per-user dashboard and its saved plans across new build folders.
+            AstralView.CreationProperties ??= new Microsoft.Web.WebView2.Wpf.CoreWebView2CreationProperties();
+            AstralView.CreationProperties.UserDataFolder ??= Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AstralCDI", "WebView2");
             await AstralView.EnsureCoreWebView2Async();
+            if (closed) return;
             var webRoot = Path.Combine(AppContext.BaseDirectory, "web");
             if (!File.Exists(Path.Combine(webRoot, "index.html")))
                 throw new FileNotFoundException("The bundled dashboard files were not found.");
@@ -91,6 +97,11 @@ public partial class MainWindow : Window
             var data = message.RootElement;
             if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("type", out var type)
                 || type.ValueKind != JsonValueKind.String) return;
+            if (type.GetString() == "sample-resources")
+            {
+                Send(resources.Sample());
+                return;
+            }
             if (type.GetString() is "begin-voice" or "cancel-voice")
             {
                 if (!data.TryGetProperty("id", out var key) || key.ValueKind != JsonValueKind.Number

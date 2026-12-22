@@ -82,6 +82,12 @@
         <div class="instrument">
           <canvas id="core" width="600" height="600" aria-hidden="true"></canvas>
         </div>
+        <div id="quiet-controls" hidden>
+          <h2 id="quiet-caption">Ready to focus</h2>
+          <time id="quiet-time" role="timer"></time>
+          <progress id="quiet-progress" max="1" aria-label="Time remaining"></progress>
+          <div><button id="quiet-toggle" class="primary">Start</button><button id="quiet-exit">Exit focus <kbd>Esc</kbd></button></div>
+        </div>
         <div class="voice-state" role="status"><span id="voice-state">Standby</span></div>
         <div class="voice-controls">
           <button id="talk" aria-describedby="mic-help"><svg><use href="#mic"/></svg><span>Push to talk</span><kbd>Space</kbd></button>
@@ -92,7 +98,10 @@
 
       <div class="stack right">
         <section class="panel focus-timer">
-          <h2><svg><use href="#timer"/></svg>Focus timer<span class="slashes"></span></h2>
+          <div class="timer-head">
+            <h2><svg><use href="#timer"/></svg><span id="timer-title">Focus timer</span></h2>
+            <button id="quiet-enter" aria-label="Enter focus view" title="Focus view"><svg><use href="#focus"/></svg></button>
+          </div>
           <div class="timer-body">
             <div class="dial">
               <svg viewBox="0 0 110 110" aria-hidden="true">
@@ -112,6 +121,9 @@
             <button data-minutes="25" aria-pressed="true">25 min</button>
             <button data-minutes="50" aria-pressed="false">50 min</button>
           </div>
+          <button id="focus-history" class="text" title="Set a custom timer or see seven days of focus history">
+            <span id="today">0 min today</span><span>History <span aria-hidden="true">↗</span></span>
+          </button>
         </section>
         <section class="panel recent">
           <div class="card-tabs" role="group" aria-label="Workspace panel">
@@ -145,10 +157,26 @@
   <footer>
     <div class="shell bottom">
       <span><svg><use href="#screen"/></svg><span id="host">Web preview</span></span>
+      <button id="resources" data-panel="system" title="Local system resources" hidden>
+        <span>CPU <strong id="cpu-value">—</strong></span>
+        <svg viewBox="0 0 90 22" aria-hidden="true"><path id="cpu-line"/></svg>
+        <span>RAM <strong id="ram-value">—</strong></span>
+        <svg viewBox="0 0 90 22" aria-hidden="true"><path id="ram-line"/></svg>
+      </button>
       <span>Session <time id="uptime">00:00:00</time></span>
     </div>
   </footer>
 
+  <dialog id="focus-report" aria-labelledby="report-title">
+    <div class="heading"><h2 id="report-title">Focus history</h2><button data-close>Close</button></div>
+    <div class="week-summary"><strong id="total"></strong><span id="sessions"></span></div>
+    <ul id="week" aria-label="Minutes completed each day"></ul>
+    <p>Completed sessions over the last seven days. Only daily totals are kept on this device.</p>
+    <div class="plan-summary"><label for="custom-minutes">Custom timer</label><small id="current-session"></small></div>
+    <div class="composer"><input type="number" id="custom-minutes" min="1" max="90" step="1" required>
+      <span>min</span><button class="primary" id="custom-start">Start timer</button></div>
+    <p>Choose 1 to 90 minutes. Pause a running timer before starting a new one.</p>
+  </dialog>
   <dialog id="planner" aria-labelledby="planner-title">
     <div class="heading"><h2 id="planner-title">Workspace plan</h2><button data-close>Cancel</button></div>
     <div class="plan-summary"><label for="task-input">Tasks</label><small id="task-count"></small></div>
@@ -224,6 +252,7 @@
     <blockquote id="heard"></blockquote>
     <div class="quick-grid"><button data-close autofocus>Discard</button><button id="accept-voice">Run command</button></div>
   </dialog>
+  <div id="focus-announcement" role="status" class="sr-only"></div>
   <div id="toast" role="status"></div>
 </body>
 </html>

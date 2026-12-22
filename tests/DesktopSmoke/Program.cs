@@ -67,11 +67,59 @@ internal static class Program
                       $('#theme').dispatchEvent(new Event('change', {bubbles: true}));
                       check(document.documentElement.dataset.theme === 'sakura', 'theme');
                       click('#preferences [data-close]');
+                      click('#quiet-enter');
+                      check(!$('#quiet-controls').hidden && getComputedStyle($('header')).display === 'none', 'focus mode');
+                      click('#quiet-exit');
+                      click('#focus-history');
+                      check($('#week').children.length === 7, 'week');
+                      $('#custom-minutes').value = '17';
+                      click('#custom-start');
+                      check($('#remaining').textContent === '17:00', 'custom timer');
+                      click('#run-timer');
                       return 'passed';
                     } catch (e) { return e.message; }
                   })()
                   """);
                 if (result != "\"passed\"") throw new Exception("WebView2 interaction failed " + result);
+                var reloaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                view.NavigationCompleted += (_, e) => reloaded.TrySetResult(e.IsSuccess);
+                view.Reload();
+                if (!await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(15))) throw new Exception("Reload failed");
+                await Task.Delay(1500);
+                var resumed = await view.ExecuteScriptAsync("""
+                  (() => {
+                    const $ = sel => document.querySelector(sel);
+                    return [$('#plan-preview').textContent, document.documentElement.dataset.theme,
+                        $('#remaining').textContent, $('#resources').hidden, $('#ram-value').textContent];
+                  })()
+                  """);
+                Console.WriteLine("Restored plan, theme, timer, Windows metrics " + resumed);
+                if (!resumed.StartsWith("[\"Studio cue\",\"sakura\",\"17:00\",false,") || !resumed.Contains('%'))
+                    throw new Exception("Session recovery or Windows metrics failed");
+
+                foreach (var (w, h) in new[] { (800, 570), (1024, 720), (1280, 820), (1600, 1000) })
+                {
+                    window.Width = w;
+                    window.Height = h;
+                    await Task.Delay(350);
+                    var layout = await view.ExecuteScriptAsync("""
+                      (() => {
+                        const box = s => document.querySelector(s).getBoundingClientRect();
+                        const overflow = document.documentElement.scrollWidth - innerWidth;
+                        const overlap = box('nav').right > box('.utilities').left + 1 ||
+                            box('h1').right > box('nav').left + 1;
+                        const watch = ['#talk','#next-action','#date','#remaining','.timer-body','#focus-history'];
+                        const clipped = watch.filter(s => {
+                          const el = document.querySelector(s);
+                          return el.scrollWidth > el.clientWidth + 2;
+                        });
+                        return {width: innerWidth, height: innerHeight, extraHeight: document.documentElement.scrollHeight - innerHeight,
+                          overflow, overlap, clipped, ok: overflow <= 1 && !overlap && !clipped.length};
+                      })()
+                      """);
+                    Console.WriteLine("Layout " + layout);
+                    if (!layout.Contains("\"ok\":true")) throw new Exception("Overlapping or clipped dashboard");
+                }
                 Console.WriteLine("Passed native host startup and dashboard interactions.");
                 exitCode = 0;
             }

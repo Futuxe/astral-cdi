@@ -1,5 +1,5 @@
 export const spaces = ['Focus', 'Studio', 'Rest', 'Notes'];
-export const durations = [5, 25, 50];
+export const validMinutes = minutes => Number.isInteger(minutes) && minutes >= 1 && minutes <= 90;
 
 export function createWorkspace(raw) {
   let saved;
@@ -22,14 +22,17 @@ export function createWorkspace(raw) {
 }
 
 // A deadline keeps the timer accurate when the browser throttles background tabs.
-export function createTimer(now = Date.now) {
-  let duration = 25 * 60000;
-  let left = duration;
-  let deadline = null;
+export function createTimer(now = Date.now, saved) {
+  const valid = validMinutes(saved?.minutes);
+  let duration = (valid ? saved.minutes : 25) * 60000;
+  let left = valid && Number.isInteger(saved.left) && saved.left >= 0 && saved.left <= duration ? saved.left : duration;
+  let deadline = valid && Number.isSafeInteger(saved.deadline) && saved.deadline > 0 &&
+    saved.deadline <= now() + duration ? saved.deadline : null;
   return {
+    snapshot() { return { minutes: this.minutes, left, deadline }; },
     get minutes() { return duration / 60000; },
     get running() { return deadline !== null; },
-    get remaining() { return deadline === null ? left : Math.max(0, deadline - now()); },
+    get remaining() { return deadline === null ? left : Math.min(duration, Math.max(0, deadline - now())); },
     start() {
       if (!this.running) deadline = now() + (left || duration);
     },
@@ -38,7 +41,7 @@ export function createTimer(now = Date.now) {
       deadline = null;
     },
     reset(minutes = this.minutes) {
-      if (!durations.includes(minutes)) throw new RangeError('duration');
+      if (!validMinutes(minutes)) throw new RangeError('duration');
       left = duration = minutes * 60000;
       deadline = null;
     },

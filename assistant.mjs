@@ -19,7 +19,7 @@ export function interpret(input) {
   const panels = new Map([['status', 'status'], ['open status', 'status'], ['time', 'time'],
     ['date', 'date'], ['open reader', 'reader']]);
   if (panels.has(command)) return { action: panels.get(command) };
-  const duration = command.match(/^(?:start (?:a )?|set )?(5|25|50)[ -]min(?:ute)?s?(?: timer)?$/);
+  const duration = command.match(/^(?:start (?:a )?|set )?([1-9]|[1-8][0-9]|90)[ -]min(?:ute)?s?(?: timer)?$/);
   if (duration) return { action: 'duration', value: Number(duration[1]) };
   return { command: command
     .replace(/^(?:switch to|przełącz na) (?:workspace )?/, 'workspace ')

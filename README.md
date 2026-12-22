@@ -8,9 +8,15 @@ Astral runs alongside Explorer as a regular Windows app. The portfolio plays a r
 
 - Press **Ctrl+K** or **Cmd+K** to open the command palette. Type part of a command, use the arrows to select it, then press Enter. Escape closes a panel. Only predefined dashboard commands can run.
 - Choose Focus, Studio, Rest, or Notes. Each workspace remembers its own tiled or floating dashboard layout across restarts. Alt+1 through Alt+4 switch workspaces. These controls affect Astral panels only.
-- Start a 5, 25, or 50 minute focus timer. Pause to switch durations or reset at any time. The activity panel keeps the last 50 events in memory.
+- Choose a 5, 25, or 50 minute preset. Open History for a 1–90 minute custom timer, or type `17 minute timer`. Pause to change durations. The focus icon hides the side panels until you press Escape. The activity panel keeps the last 50 events in memory.
 - Open **Settings** to choose Ion blue or Sakura, disable sphere motion, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
 - The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
+
+## Time and system status
+
+The current timer survives a restart. A running timer uses its original end time and a paused one keeps its remaining time. Astral credits completed timers to the day they ended, including one that finished while the app was closed. It keeps seven days of totals on this device. Nothing runs in the background when the app is closed.
+
+On Windows the footer shows processor and physical memory usage. Select the graphs or type `PC info` for details including Windows uptime. The dashboard samples aggregate counters every 2.5 seconds while visible. CPU usage needs two samples. The last 30 measurements stay in the window only. There are no system readings in the web preview.
 
 ## Workspace plans
 
@@ -26,7 +32,7 @@ Use the pulse button beside the command palette to open quick actions and live s
 | --- | --- |
 | `PC info` | Show dashboard status and available local voices |
 | `switch to Studio` | Change workspaces |
-| `start a 25-minute timer` | Start a supported preset when no timer is running |
+| `start a 25-minute timer` | Start a timer when no timer is running |
 | `what time is it?` | Show the local time |
 | `say Good morning` | Open an editable preview for read-aloud |
 
@@ -40,7 +46,7 @@ Review the result and choose **Run command**. Escape cancels listening or discar
 
 Choose **Settings → Microphone mode → Visualizer only** to disable recognition. The local browser preview supports only visualization, which requires HTTPS or localhost. Stop, press Escape, switch panels, or hide the dashboard to release the input. Astral does not save or upload audio.
 
-No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To undo the dashboard update, revert its commit and rebuild the host. Clear the app's site data to remove preferences if desired.
+No administrator rights, startup entries, services, shell changes, or system configuration changes are required. Close Astral to return to Explorer. To undo the dashboard update, revert its commit and rebuild the host. Desktop plans, settings and timers live in a per-user WebView2 profile under `%LOCALAPPDATA%\AstralCDI\WebView2`. Earlier builds used a profile beside the executable. That profile is left untouched, so older settings may need to be selected again.
 
 ## Run and test
 
