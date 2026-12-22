@@ -173,6 +173,36 @@ internal static class Program
                       $('#sound-scene').dispatchEvent(new Event('change'));
                       check($('#sound-status').textContent === 'Sound off', 'selection started audio');
                       click('#sound [data-close]');
+                      const ask = text => {
+                        if (!$('#launcher').open) click('#search');
+                        $('#launcher-query').value = text;
+                        $('#launcher-query').dispatchEvent(new Event('input'));
+                      };
+                      ask('= 1/0');
+                      check(!$('#launcher-results button') && $('#launcher-results').textContent.includes('zero'), 'math guidance');
+                      ask('= (7 + 3) * 4');
+                      check($('#launcher-results button').textContent.includes('40'), 'inline answer');
+                      click('#launcher-results button');
+                      check($('#answer').open && $('#answer-value').textContent === '40' && $('#answer-pin').hidden, 'math');
+                      click('#answer-another');
+                      ask('8 GiB to MiB');
+                      click('#launcher-results button');
+                      click('#answer-read');
+                      check($('#reader').open && $('#speech-text').value === '8,192 MiB', 'conversion into reader');
+                      click('#reader [data-close]');
+                      ask('time in Berlin');
+                      click('#launcher-results button');
+                      click('#answer-pin');
+                      check($('#clocks').open && $('#city-list').textContent.includes('Berlin'), 'pin from answer');
+                      click('#city-list li:last-child button');
+                      check(!$('#city-list').textContent.includes('Berlin'), 'unpin clock');
+                      click('#clocks [data-close]');
+                      click('#clock-open');
+                      $('#city-input').value = 'Warsaw';
+                      $('#city-input').dispatchEvent(new Event('input'));
+                      click('#city-choices button');
+                      check($('#city-list').textContent.includes('Warsaw'), 'pin clock');
+                      click('#clocks [data-close]');
                       click('#quiet-enter');
                       check(!$('#quiet-controls').hidden && getComputedStyle($('header')).display === 'none', 'focus mode');
                       click('#quiet-exit');
@@ -223,6 +253,10 @@ internal static class Program
                 Console.WriteLine("Restored plan, theme, timer, Windows metrics " + resumed);
                 var reminder = await view.ExecuteScriptAsync("""
                   (() => {
+                    document.querySelector('#clock-open').click();
+                    const clocks = document.querySelector('#city-list').textContent;
+                    if (!clocks.includes('Warsaw') || clocks.includes('Berlin')) return 'clocks lost';
+                    document.querySelector('#clocks [data-close]').click();
                     document.querySelector('#reminder-open').click();
                     const item = document.querySelector('#reminder-list strong')?.textContent;
                     document.querySelector('#reminders [data-close]').click();

@@ -1,3 +1,4 @@
+import { mountClocks } from './clock-panel.mjs';
 import { mountSound } from './sound.mjs';
 import { mountReminders } from './reminder-panel.mjs';
 import { mountWindowTools } from './window-tools.mjs';
@@ -365,6 +366,7 @@ function drawWorkspace() {
 
 const focus = mountFocus({ $, all, storage, openPanel, show, log, cancelAudio, onComplete: sound.onComplete });
 const { timer } = focus;
+const clocks = mountClocks({ $, openPanel, storage, log });
 const reminders = mountReminders({ $, storage, openPanel, root, log, chime: sound.chime });
 
 function tick() {
@@ -377,6 +379,7 @@ function tick() {
   $('#uptime').textContent = [Math.floor(up / 3600), Math.floor(up / 60) % 60, up % 60].map(pad).join(':');
   focus.tick();
   reminders.tick();
+  clocks.tick();
   if ($('#system').open) drawStatus();
 }
 
@@ -473,6 +476,8 @@ const handlers = {
   sound: sound.open,
   stopSound: sound.stop,
   reminders: reminders.open,
+  clocks: clocks.open,
+  answer: clocks.answer,
   plan: planner.edit,
   arrange: () => openPanel('arrange'),
   shortcuts: () => openPanel('shortcuts'),
@@ -525,6 +530,7 @@ function renderResults() {
     ['System status', 'PC info and quick actions', 'status'],
     ['Give me a briefing', 'Time, next task and focus progress', 'briefing'],
     ['Read aloud', 'Local voice', 'open reader'],
+    ['World clocks', 'Pin up to six cities', 'world clocks'],
     ['Show time', 'Local clock', 'time'],
     ['Show date', 'Calendar', 'date'],
     ['Open projects', desktop ? 'Local folders' : 'Public projects', 'open projects'],
@@ -549,7 +555,12 @@ function renderResults() {
   const direct = exact.ok && typeof handlers[exact.action] === 'function';
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
+  if (exact.error === 'invalid_answer') {
+    results.textContent = exact.message;
+    return;
+  }
   const directLabel = {
+    clocks: 'World clocks', answer: exact.value?.result,
     sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
@@ -562,7 +573,10 @@ function renderResults() {
     dashboard: 'Open dashboard', activity: 'Open activity', projects: 'Open projects',
     settings: 'Open settings', timer: 'Focus timer'
   };
-  const choices = direct ? [[directLabel[exact.action], exact.action === 'reader' ? 'Local voice' : ['plan', 'reminders'].includes(exact.action) ? 'Review draft' : query.value, query.value]] : actions;
+  const details = {
+    reader: 'Local voice', plan: 'Review draft', reminders: 'Review draft', answer: exact.value?.query
+  };
+  const choices = direct ? [[directLabel[exact.action], details[exact.action] ?? query.value, query.value]] : actions;
   for (const [title, detail, command] of choices) {
     const words = [title, detail, command].join(' ').toLowerCase();
     if (!direct && !terms.every(term => words.includes(term))) continue;
@@ -589,7 +603,13 @@ function openLauncher() {
   query.focus();
 }
 $('#search').addEventListener('click', openLauncher);
-palette.addEventListener('close', () => { query.value = ''; results.replaceChildren(); });
+$('#answer-another').addEventListener('click', openLauncher);
+$('#answer-read').addEventListener('click', () => readDraft($('#answer-value').textContent));
+palette.addEventListener('close', () => {
+  if (palette.open) return;
+  query.value = '';
+  results.replaceChildren();
+});
 query.addEventListener('input', renderResults);
 query.addEventListener('keydown', event => {
   if (event.isComposing) return;
@@ -627,7 +647,7 @@ document.addEventListener('keydown', event => {
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

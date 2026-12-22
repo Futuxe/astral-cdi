@@ -1,3 +1,4 @@
+import { answerFor } from './answers.mjs';
 import { reminderDraft } from './reminders.mjs';
 import { interpret } from './assistant.mjs';
 
@@ -6,6 +7,9 @@ const layouts = new Map([['tiled', 'Tiled'], ['floating', 'Floating']]);
 
 export function parseCommand(input) {
   if (typeof input !== 'string' || input.length > 80) return { ok: false, error: 'invalid_input' };
+  const answer = answerFor(input.trim().replace(/^astral[ ,]+/i, ''));
+  if (answer?.result) return { ok: true, action: 'answer', value: answer };
+  if (answer?.error) return { ok: false, error: 'invalid_answer', message: answer.error };
   const reminder = reminderDraft(input);
   if (reminder) return { ok: true, action: 'reminders', value: reminder };
   const draft = input.trim().match(/^(?:astral[, ]+)?(task|note)\s+(.+)$/i);
@@ -13,6 +17,7 @@ export function parseCommand(input) {
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['world clocks', 'open world clocks', 'world clock', 'clocks'].includes(command)) return { ok: true, action: 'clocks' };
   if (['focus sounds', 'sounds', 'open sounds', 'soundscape'].includes(command)) return { ok: true, action: 'sound' };
   if (['stop sound', 'stop sounds'].includes(command)) return { ok: true, action: 'stopSound' };
   if (['mini timer', 'mini mode', 'compact timer', 'open mini timer'].includes(command)) return { ok: true, action: 'mini' };

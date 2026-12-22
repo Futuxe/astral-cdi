@@ -36,6 +36,14 @@ Press **Alt+R** or choose the bell beside the clock. Try `remind me in 15 minute
 
 Astral stores up to 32 reminders locally. Due items appear while Astral is open, including in the mini timer. A missed reminder waits for the next launch. Mark a daily item done to schedule the next occurrence. Snoozing adds five minutes without moving its daily time. Stop a series with **Stop daily**. Undo reverses the last change during the session.
 
+## Quick answers and world clocks
+
+Type in **Ctrl+K** for an instant preview. Press Enter to select the result or send it to the local reader for review. Escape closes the panel. Calculations run locally and the log omits the expression and result.
+
+- Try `= (7 + 3) * 4`, `2^8` or `20% * 180`. The percent sign divides the preceding number by 100. Results use floating point with up to 12 significant digits.
+- Convert distance, weight, duration, speed, storage or temperature with `5 ft to cm`, `72 km/h to mph`, `8 GiB to MiB` or `32 F in C`. Storage units refer to bytes. GB is decimal and GiB is binary.
+- Type `time in New York` or `time in Asia/Tokyo` and choose **Pin clock**. Open **Alt+W** or select **Local time** to manage six saved clocks. Select × to unpin one. Available cities and daylight saving rules come from the runtime’s time zone data. No location access or network connection is needed.
+
 ## Time and system status
 
 The current timer survives a restart. A running timer uses its original end time and a paused one keeps its remaining time. Astral credits completed timers to the day they ended, including one that finished while the app was closed. It keeps seven days of totals on this device. Nothing runs in the background when the app is closed.

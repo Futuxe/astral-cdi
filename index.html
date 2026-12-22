@@ -63,7 +63,7 @@
       <div class="stack left">
         <section class="panel time">
           <div class="timer-head">
-            <h2><svg><use href="#clock-icon"/></svg>Local time</h2>
+            <h2><button id="clock-open" title="World clocks (Alt+W)" aria-haspopup="dialog"><svg><use href="#clock-icon"/></svg>Local time</button></h2>
             <button id="reminder-open" aria-label="Reminders" title="Reminders"><svg><use href="#bell"/></svg><span id="reminder-count"></span></button>
           </div>
           <div class="readout"><time id="clock">--:--</time><span id="seconds">--</span></div>
@@ -211,6 +211,7 @@
       <dt id="mini-shortcut" hidden>Mini timer</dt><dd id="mini-key" hidden>Alt + M</dd>
       <dt>Focus sounds</dt><dd>Alt + S</dd>
       <dt>Reminders</dt><dd>Alt + R</dd>
+      <dt>World clocks</dt><dd>Alt + W</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
       <dt>Keyboard shortcuts</dt><dd>?</dd>
@@ -245,10 +246,29 @@
   </dialog>
   <dialog id="launcher" aria-labelledby="launcher-title">
     <div class="heading"><h2 id="launcher-title">Commands</h2><button data-close>Close</button></div>
-    <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Try “Astral, switch to Studio” or “PC info”" autocomplete="off" maxlength="80">
-    <div id="launcher-results"></div>
+    <input id="launcher-query" type="search" aria-label="Search commands" placeholder="Try = 20% * 180, 8 GiB to MiB, or time in Tokyo" autocomplete="off" maxlength="80">
+    <div id="launcher-results" aria-live="polite"></div>
     <p>↑ ↓ Navigate &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to close</p>
     <button class="text" data-panel="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
+  </dialog>
+  <dialog id="clocks" aria-labelledby="clocks-title">
+    <div class="heading"><h2 id="clocks-title">World clocks</h2><button data-close>Close</button></div>
+    <input id="city-input" type="search" aria-label="Find a city or time zone" placeholder="Search for a city or time zone" autocomplete="off" maxlength="64">
+    <div id="city-choices"></div>
+    <p id="city-feedback" role="status"></p>
+    <ul id="city-list"></ul>
+    <p>Pin up to six clocks on this device. Times follow each city’s daylight saving rules.</p>
+  </dialog>
+  <dialog id="answer" aria-labelledby="answer-title">
+    <div class="heading"><h2 id="answer-title">Quick answer</h2><button data-close>Close</button></div>
+    <p id="answer-label"></p>
+    <output id="answer-value"></output>
+    <div class="answer-actions">
+      <button id="answer-pin" class="primary" hidden>Pin clock</button>
+      <button id="answer-read">Read aloud</button>
+      <button id="answer-another">New command <kbd>Ctrl K</kbd></button>
+    </div>
+    <p>Try 10 km to mi, 32 °F in °C, 45 × 12 or time in New York.</p>
   </dialog>
   <button id="reminder-alert" hidden><svg><use href="#bell"/></svg><span id="due-count" role="status"></span> · Review</button>
   <dialog id="reminders" aria-labelledby="reminders-title">
