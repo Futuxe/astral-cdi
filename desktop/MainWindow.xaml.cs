@@ -95,6 +95,7 @@ public partial class MainWindow : Window
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!IsAstralOrigin(e.Uri)) { e.Cancel = true; return; }
+        if (dashboard != null) SetMini(false);
         voice.CancelActive();
         activeScan?.Cancel();
         pendingVoice = null;
@@ -110,6 +111,7 @@ public partial class MainWindow : Window
             var data = message.RootElement;
             if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("type", out var type)
                 || type.ValueKind != JsonValueKind.String) return;
+            if (HandleWindowTool(type.GetString(), data)) return;
             if (type.GetString() == "sample-resources")
             {
                 Send(resources.Sample());

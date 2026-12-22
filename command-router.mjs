@@ -10,6 +10,10 @@ export function parseCommand(input) {
   const intent = interpret(input);
   if (intent.action) return { ok: true, ...intent };
   const { command } = intent;
+  if (['mini timer', 'mini mode', 'compact timer', 'open mini timer'].includes(command)) return { ok: true, action: 'mini' };
+  if (['apps', 'open apps', 'windows apps'].includes(command)) return { ok: true, action: 'apps' };
+  const app = command.match(/^(?:open |launch )?(calculator|paint|notepad)$/);
+  if (app) return { ok: true, action: 'apps', value: app[1] };
   if (['briefing', 'brief me', 'give me a briefing'].includes(command)) return { ok: true, action: 'briefing' };
   if (['arrange', 'arrange panels', 'edit layout'].includes(command)) return { ok: true, action: 'arrange' };
   if (['help', 'shortcuts', 'keyboard shortcuts'].includes(command)) return { ok: true, action: 'shortcuts' };

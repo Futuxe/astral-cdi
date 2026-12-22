@@ -1,3 +1,4 @@
+import { mountWindowTools } from './window-tools.mjs';
 import { monitor } from './resources.mjs';
 import { mountFocus } from './focus.mjs';
 import { mountPlanner } from './planner.mjs';
@@ -460,6 +461,7 @@ if (desktop) {
 }
 
 const handlers = {
+  ...mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, show, log }),
   plan: planner.edit,
   arrange: () => openPanel('arrange'),
   shortcuts: () => openPanel('shortcuts'),
@@ -524,12 +526,17 @@ function renderResults() {
     ['Focus view', 'Hide distractions', 'focus view'],
     ['Focus history', 'Custom timer · 1 to 90 min', 'focus history']
   ];
-  if (desktop) actions.push(['Scan for projects', 'Choose a folder', 'scan projects']);
+  if (desktop) actions.push(
+    ['Mini timer', 'Always on top · Alt+M', 'mini timer'],
+    ['Windows apps', 'Calculator, Notepad, Paint', 'open apps'],
+    ['Scan for projects', 'Choose a folder', 'scan projects']
+  );
   const exact = parseCommand(query.value);
   const direct = exact.ok && typeof handlers[exact.action] === 'function';
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   results.replaceChildren();
   const directLabel = {
+    mini: 'Open mini timer', apps: 'Choose a Windows app',
     quiet: 'Open focus view', history: 'Focus history',
     arrange: 'Arrange panels', shortcuts: 'Keyboard shortcuts',
     plan: 'Edit ' + workspace.name + ' plan',
@@ -588,6 +595,13 @@ results.addEventListener('keydown', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing) return;
+  if (root.dataset.mini === 'on') {
+    if (event.key === 'Escape' || (event.altKey && event.code === 'KeyM')) {
+      event.preventDefault();
+      if (!event.repeat) $('#mini-return').click();
+    }
+    return;
+  }
   if (root.dataset.quiet === 'on' && !$('dialog[open]')) {
     if (event.key === 'Escape') focus.quiet(false);
     return;
@@ -596,7 +610,7 @@ document.addEventListener('keydown', event => {
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view' }[event.code]
+        : { KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

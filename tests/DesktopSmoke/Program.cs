@@ -9,6 +9,16 @@ internal static class Program
 {
     private static void CheckLocalFeatures()
     {
+        foreach (var id in new[] { "calculator", "paint", "notepad" })
+        {
+            var target = AppChoice.FromId(id)?.StartInfo();
+            if (target == null || Path.GetDirectoryName(target.FileName) != Environment.SystemDirectory ||
+                target.ArgumentList.Count != 0 || target.Arguments.Length != 0 || target.UseShellExecute)
+                throw new Exception("Launcher must target a fixed application without arguments");
+        }
+        foreach (var invalid in new[] { "notepad.exe", "unknown", "paint /?", "folder/app", "" })
+            if (AppChoice.FromId(invalid) != null) throw new Exception("Unexpected app identifier");
+
         // Synthetic files only, created in this test's own temporary project folder.
         var fixture = Directory.CreateTempSubdirectory("AstralFixture-");
         try
@@ -49,6 +59,16 @@ internal static class Program
         if (!string.Equals(result?.Text, "Astral show status", StringComparison.OrdinalIgnoreCase))
             throw new Exception("Speech grammar emulation failed");
         Console.WriteLine("Passed speech grammar emulation without microphone input.");
+    }
+
+    private static async Task WaitFor(WebView2 view, string expression)
+    {
+        for (int attempt = 0; attempt < 60; attempt++)
+        {
+            await Task.Delay(100);
+            if (await view.ExecuteScriptAsync(expression) == "true") return;
+        }
+        throw new TimeoutException("Timed out waiting for " + expression);
     }
 
     [STAThread]
@@ -147,6 +167,27 @@ internal static class Program
                   })()
                   """);
                 if (result != "\"passed\"") throw new Exception("WebView2 interaction failed " + result);
+                var savedWidth = window.ActualWidth;
+                var savedHeight = window.ActualHeight;
+                await view.ExecuteScriptAsync("document.querySelector('#mini-open').click()");
+                await WaitFor(view, "document.documentElement.dataset.mini === 'on' && innerWidth < 450");
+                if (!window.Topmost) throw new Exception("Mini timer was not pinned");
+                var mini = await view.ExecuteScriptAsync("""
+                  document.querySelector('#quiet-time').textContent === '17:00' &&
+                  document.documentElement.scrollWidth <= innerWidth &&
+                  document.documentElement.scrollHeight <= innerHeight + 1 &&
+                  document.querySelector('#mini-return').getBoundingClientRect().bottom <= innerHeight
+                  """);
+                if (mini != "true") throw new Exception("Mini timer controls did not fit");
+                await view.ExecuteScriptAsync("document.querySelector('#mini-pin').click()");
+                await WaitFor(view, "document.querySelector('#mini-pin').getAttribute('aria-pressed') === 'false'");
+                if (window.Topmost) throw new Exception("Timer still pinned");
+                await view.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))");
+                await WaitFor(view, "document.documentElement.dataset.mini === 'off' && innerWidth > 700");
+                if (window.Topmost || Math.Abs(window.ActualWidth - savedWidth) > 2 || Math.Abs(window.ActualHeight - savedHeight) > 2)
+                    throw new Exception("Window restore failed");
+                Console.WriteLine("Passed mini timer pin, layout, timer continuity and restore smoke checks.");
+
                 var reloaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 view.NavigationCompleted += (_, e) => reloaded.TrySetResult(e.IsSuccess);
                 view.Reload();

@@ -18,6 +18,12 @@ For a quick tour, press Ctrl+K, enter `task Review my build`, save the plan, the
 - Open **Settings** to choose Ion blue, Sakura, Ember, or Violet, reduce rendering cost with Economy (15 FPS), disable motion with Still, or turn off the Space shortcut. The default motion setting follows the device. Preferences are stored locally under `astral-preferences` and `astral-voice`.
 - The local browser preview lists public projects. The desktop Projects panel opens a folder picker on request. Cancel the picker to skip scanning, or choose **Cancel scan** while the background check runs. Filter results by name or type. Cancelling leaves the last successful results in place. Astral checks project markers in that folder and up to 500 immediate subfolders, skips child junctions, and lists at most 100 results. Names, file metadata, and paths stay local to the session.
 
+## Windows controls
+
+Press **Alt+M** or use the mini-window icon on the timer. The small timer shares the current session and stays above other windows. Use **Unpin** to let other windows cover it. Press **Escape** or select **Restore** to bring back the previous size and position. Closing the window exits Astral.
+
+Type `open apps` in Commands or choose **Windows apps** in System status. The chooser supports Calculator, Notepad, and Paint. Typing an app name selects it in the chooser. Choose the app and confirm the Windows prompt to launch it. No files or arguments are passed. If an app is missing, Astral reports that and leaves the system unchanged.
+
 ## Time and system status
 
 The current timer survives a restart. A running timer uses its original end time and a paused one keeps its remaining time. Astral credits completed timers to the day they ended, including one that finished while the app was closed. It keeps seven days of totals on this device. Nothing runs in the background when the app is closed.

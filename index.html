@@ -16,6 +16,7 @@
     <symbol id="folder" viewBox="0 0 24 24"><path d="M2 7V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11H2zM2 10h20"/></symbol>
     <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
+    <symbol id="mini" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M12 11h7v6h-7z" fill="currentColor"/></symbol>
     <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.7 2.4-2.1 1.2-2.5-.5-2 3.5L4.5 11v2l-1.8 2.4 2 3.5 2.5-.5 2.1 1.2L10 22h4l.7-2.4 2.1-1.2 2.5.5 2-3.5-1.8-2.4v-2l1.8-2.4-2-3.5-2.5.5-2.1-1.2L14 2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
     <symbol id="clock-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
     <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
@@ -89,6 +90,10 @@
           <h2 id="quiet-caption">Ready to focus</h2>
           <time id="quiet-time" role="timer"></time>
           <progress id="quiet-progress" max="1" aria-label="Time remaining"></progress>
+          <div id="mini-actions" hidden>
+            <button id="mini-pin" aria-pressed="true">Unpin</button>
+            <button id="mini-return" title="Return to dashboard (Esc)">Restore ↗</button>
+          </div>
           <div><button id="quiet-toggle" class="primary">Start</button><button id="quiet-exit">Exit focus <kbd>Esc</kbd></button></div>
         </div>
         <div class="voice-state" role="status"><span id="voice-state">Standby</span></div>
@@ -103,6 +108,7 @@
         <section class="panel focus-timer">
           <div class="timer-head">
             <h2><svg><use href="#timer"/></svg><span id="timer-title">Focus timer</span></h2>
+            <button id="mini-open" hidden title="Mini timer (Alt+M)" aria-label="Open always-on-top mini timer"><svg><use href="#mini"/></svg></button>
             <button id="quiet-enter" aria-label="Enter focus view" title="Focus view"><svg><use href="#focus"/></svg></button>
           </div>
           <div class="timer-body">
@@ -195,6 +201,7 @@
       <dt>Save plan</dt><dd>Ctrl + Enter</dd>
       <dt>Arrange panels</dt><dd>Alt + L</dd>
       <dt>Focus view</dt><dd>Alt + F</dd>
+      <dt id="mini-shortcut" hidden>Mini timer</dt><dd id="mini-key" hidden>Alt + M</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
       <dt>Keyboard shortcuts</dt><dd>?</dd>
@@ -234,12 +241,23 @@
     <p>↑ ↓ Navigate &nbsp; · &nbsp; Enter to select &nbsp; · &nbsp; Esc to close</p>
     <button class="text" data-panel="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
   </dialog>
+  <dialog id="apps" aria-labelledby="apps-title">
+    <div class="heading"><h2 id="apps-title">Windows apps</h2><button data-close>Close</button></div>
+    <div class="launch-list">
+      <button data-app="calculator"><svg><use href="#dashboard"/></svg>Calculator</button>
+      <button data-app="notepad"><svg><use href="#notes"/></svg>Notepad</button>
+      <button data-app="paint"><svg><use href="#studio"/></svg>Paint</button>
+    </div>
+    <p id="apps-feedback" role="status"></p>
+    <p>Astral opens only these three Windows apps, with no files or arguments. You can cancel each request.</p>
+  </dialog>
   <dialog id="system" aria-labelledby="system-title">
     <div class="heading"><h2 id="system-title">System status</h2><button data-close>Close</button></div>
     <dl id="status-details"></dl>
     <div class="quick-grid">
       <button data-panel="reader">Read aloud</button><button data-panel="projects">Projects</button>
       <button data-panel="activity">Activity log</button><button data-panel="preferences">Settings</button>
+      <button id="apps-open" hidden>Windows apps</button>
       <button id="console-shortcut">Commands</button><button id="refresh-status">Refresh status</button>
     </div>
     <p>Try “brief me”, “17 minute timer”, or “say good morning” in Commands. All actions run locally.</p>
