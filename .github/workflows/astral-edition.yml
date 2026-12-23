@@ -97,8 +97,32 @@ jobs:
           .venv\Scripts\python.exe -m astral.launcher --help
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .venv\Scripts\python.exe scripts/check_voice.py
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Swift source and execute command tests without a device
+        working-directory: ios
+        run: |
+          swiftc --version
+          swiftc -frontend -parse Astral/*.swift
+          swiftc Astral/Commands.swift Tests.swift -o "$RUNNER_TEMP/commands"
+          "$RUNNER_TEMP/commands"
+          python3 - <<'PY'
+          from pathlib import Path
+          code = Path("Astral/Companion.swift").read_text()
+          config = Path("App.xcconfig").read_text()
+          for value in ('"/v1/astral/"', '"X-Astral-Phone"', 'request("reply"', 'request("phone"'):
+              assert value in code, value
+          assert "NSMicrophoneUsageDescription" in config and "NSSpeechRecognitionUsageDescription" in config
+          assert "UIBackgroundModes" not in config
+          print("Companion API and permission checks passed")
+          PY
   iphone:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v6
@@ -124,7 +148,7 @@ jobs:
     # Only the named import commit may create the independent source branch.
     # This job never builds or runs code from the source artifact.
     if: github.repository == 'Futuxe/astral-cdi' && github.ref == 'refs/heads/astral-import' && startsWith(github.event.head_commit.message, 'Publish verified Astral edition')
-    needs: [source, windows, voice, iphone]
+    needs: [source, windows, voice, portable]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -140,7 +164,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -z "$(git ls-remote --heads origin refs/heads/astral-edition)"
+          if test -n "$(git ls-remote --heads origin refs/heads/astral-edition)"; then
+            echo "Source branch already exists. Leaving it unchanged."
+            exit 0
+          fi
           export GIT_DIR="$GITHUB_WORKSPACE/.git"
           export GIT_WORK_TREE="$GITHUB_WORKSPACE/output"
           export GIT_INDEX_FILE="$RUNNER_TEMP/edition-index"
