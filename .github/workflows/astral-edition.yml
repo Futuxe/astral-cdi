@@ -52,6 +52,7 @@ jobs:
           npm run build
           npx --no-install vitest run src/lib/handsFree.test.ts src/lib/voiceCheck.test.ts
   voice:
+    if: "!startsWith(github.event.head_commit.message, 'iPhone only')"
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -74,6 +75,7 @@ jobs:
           path: Astral-voice.wav
           retention-days: 30
   windows:
+    if: "!startsWith(github.event.head_commit.message, 'iPhone only')"
     needs: source
     runs-on: windows-latest
     timeout-minutes: 15
