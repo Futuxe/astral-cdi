@@ -97,6 +97,22 @@ struct Console: View {
         .foregroundStyle(.white)
         .background(RadialGradient(colors: [Color(red: 0.02, green: 0.12, blue: 0.18), night], center: .top, startRadius: 20, endRadius: 550).ignoresSafeArea())
         .sheet(isPresented: $settings) { Preferences(assistant: assistant) }
+        #if targetEnvironment(simulator)
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("--astral-test-local-time") else { return }
+            assistant.speak = false
+            assistant.submit("Astral, what time is it?", spoken: true)
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(150))
+                if !assistant.busy { break }
+            }
+            let current = Date.now.formatted(date: .omitted, time: .shortened)
+            if assistant.output == current && assistant.lastCommand == "what time is it?" {
+                let file = URL.documentsDirectory.appendingPathComponent("test-time.txt")
+                try? current.write(to: file, atomically: true, encoding: .utf8)
+            }
+        }
+        #endif
         .onChange(of: phase) { _, value in
             if value == .active { assistant.resumeIfReady() }
             else if value == .background || !assistant.authorizing { assistant.stop() }
