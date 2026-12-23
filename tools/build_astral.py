@@ -441,7 +441,7 @@ def build(src, dst):
             target.chmod(0o755)
         if renamed != name or new != data:
             touched.append(renamed)
-    for name, dest in [("README.md", ""), ("Setup Astral.cmd", ""),
+    for name, dest in [("README.md", ""), ("Setup Astral.cmd", ""), ("check_voice.py","scripts"),
                        ("voice_gate.py","src/astral"), ("local_voice.py","src/astral"),
                        ("AstralFullscreen.tsx","frontend/src/components"),
                        ("astralWake.ts","frontend/src/lib")]:

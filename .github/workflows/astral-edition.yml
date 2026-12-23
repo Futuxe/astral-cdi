@@ -38,7 +38,7 @@ jobs:
           test "$(git -C upstream rev-parse HEAD)" = 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f
           python -I tools/build_astral.py upstream output
           node tools/test-wake.mjs
-          python -I tools/check_prompts.py output
+          python -IB tools/check_prompts.py output
       - uses: actions/upload-artifact@v6
         with:
           name: Astral-source
@@ -95,3 +95,28 @@ jobs:
           .venv\Scripts\python.exe -c "from astral import launcher, astral_desktop, local_voice; from astral.server import astral_brain; from kokoro_onnx import Kokoro; print('Windows imports passed')"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .venv\Scripts\python.exe -m astral.launcher --help
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe scripts/check_voice.py
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test commands and build for iPhone
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          swiftc Astral/Commands.swift Tests.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+          xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS' -configuration Release -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build
+          cd "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator"
+          ditto -c -k --keepParent Astral.app "$GITHUB_WORKSPACE/Astral-Simulator.zip"
+          echo "iOS builds successful"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Astral-iPhone-Simulator
+          path: Astral-Simulator.zip
+          retention-days: 30

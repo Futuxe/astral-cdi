@@ -1,0 +1,65 @@
+import Foundation
+
+struct Command: Equatable {
+    let text: String
+    var ticket: String? = nil
+}
+
+struct WakeGate {
+    private var ticket: String?
+    private var until: TimeInterval = 0
+
+    mutating func arm(_ ticket: String?, now: TimeInterval) {
+        self.ticket = ticket
+        until = ticket == nil ? 0 : now + 12
+    }
+
+    mutating func parse(_ raw: String, handsFree: Bool, now: TimeInterval) -> Command? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let short = text.lowercased().trimmingCharacters(in: .punctuationCharacters)
+        if let id = ticket, now < until, ["yes", "yes please", "no", "cancel"].contains(short) {
+            arm(nil, now: now)
+            return Command(text: short.hasPrefix("yes") ? "yes" : "no", ticket: id)
+        }
+        let prefix = #"(?i)^[\s,.:;!?“"‘'—-]*(?:(?:hey|hi|okay|ok)[\s,.:;!?—-]+)?astral(?=$|[\s,.:;!?“”"'’—-])[\s,.:;!?“”"'’—-]*"#
+        let match = text.range(of: prefix, options: .regularExpression)
+        if handsFree && match == nil { return nil }
+        let command = match.map { String(text[$0.upperBound...]) } ?? text
+        guard !command.isEmpty else { return nil }
+        arm(nil, now: now)
+        return Command(text: command)
+    }
+}
+
+struct Link: Codable {
+    let address: String
+    let key: String
+
+    init?(_ raw: String, _ key: String) {
+        var address = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if address.hasSuffix("/") { address.removeLast() }
+        let secret = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard address.range(of: #"^https://[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net$"#, options: .regularExpression) != nil,
+              secret.range(of: #"^[a-zA-Z0-9_-]{16,64}$"#, options: .regularExpression) != nil
+        else { return nil }
+        self.address = address
+        self.key = secret
+    }
+}
+
+struct Reply: Decodable {
+    let text: String
+    var confirmation: String? = nil
+}
+
+struct Turn: Codable {
+    let role: String
+    let content: String
+}
+
+struct RequestBody: Encodable {
+    let conversation_id: String
+    let messages: [Turn]
+    let spoken: Bool
+    let confirmation: String?
+}

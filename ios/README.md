@@ -1,0 +1,12 @@
+# Astral for iPhone
+
+This is a native SwiftUI companion for iOS 17 and later. The source includes an Xcode project. The simulator build can only run on a Mac. To put the app on your own iPhone you need Xcode on a Mac and an Apple account for signing.
+
+1. Open `Astral.xcodeproj` with Xcode 16 or newer. Xcode 26 or newer enables the optional on-device Foundation Models integration when the device supports it.
+2. Select the Astral target and choose your team under Signing & Capabilities. Use a unique bundle identifier if prompted. Select your connected phone and press Run. Follow Apple's [device setup instructions](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device).
+3. Type **time** to test without permissions. Tap the orb, allow voice access and say **Astral, check battery**. Tap again to mute. The microphone stops when the app leaves the foreground. An English on-device speech recognizer is required for voice input. The speaker button uses iOS speech synthesis.
+4. To link Windows, use this edition's PC settings to pair a phone over your private Tailscale HTTPS address. Enter the address and pairing key under the sliders button. Test with **Astral, what's my CPU usage?**. PC commands can perform actions. A pending question accepts a single yes or no for 12 seconds after playback. If the PC requires owner voice verification, review and answer on the PC or use the on-screen buttons. Voice audio stays on the iPhone. The paired PC receives text, may store history and can use AI services you configure.
+
+Time, date and battery work locally. Other unpaired questions use Apple's on-device model on supported, configured devices. This version does not control other iPhone apps, listen on the lock screen or change system settings. Forget the PC in the app to erase the local Keychain entry. Revoke a lost device in the PC settings.
+
+[Apple signing guidance](https://developer.apple.com/help/account/basics/about-your-developer-account)

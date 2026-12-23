@@ -1,0 +1,17 @@
+PRODUCT_BUNDLE_IDENTIFIER = pl.acwa.astral.companion
+PRODUCT_NAME = Astral
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+TARGETED_DEVICE_FAMILY = 1
+SWIFT_VERSION = 5.0
+CODE_SIGN_STYLE = Automatic
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = Astral
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Listen for Astral and your spoken requests while this app is open.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Turn speech into text on this iPhone to recognize Astral and your commands.
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+
