@@ -68,6 +68,8 @@ Press **Alt+N** or choose **Plan**. Each workspace has a private checklist of up
 
 Type `task Check the release` or `note Review the design` in Commands to start a draft. Saving stores plain text in local storage on this device. Avoid sensitive information. The log does not include plan contents. If storage is unavailable, the plan stays in this window until you close it.
 
+Choose **All plans** below the workspace note or use **Alt+G** to see all four workspaces together. Enter `find release` in Ctrl+K to search directly. Filter by workspace and item type, then press Enter or select a result to edit the matching text in its workspace. **Remind** copies an open task into a reminder draft for review. The reminder stays independent of the task. Search terms stay out of the activity log.
+
 ## Ask Astral
 
 Press **Alt+A** or choose **Ask Astral** under the sphere. Try “What’s next?”, “What’s on my calendar?”, “What about tomorrow?”, “How much time is left?”, or “How is my PC?”. For a city clock, ask “Time in Tokyo” followed by “And in London?”. Ctrl+K also accepts `ask How did I do this week?`. On Windows you can use the listed voice phrases, for example “Astral, what is next”.

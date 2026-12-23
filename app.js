@@ -1,3 +1,4 @@
+import { mountFinder } from './plan-finder.mjs';
 import { mountConversation } from './conversation.mjs';
 import { mountCalendar } from './calendar.mjs';
 import { mountClocks } from './clock-panel.mjs';
@@ -492,7 +493,14 @@ const conversation = mountConversation({
   }
 });
 
+const finder = mountFinder({
+  $, planner, reminders, openPanel, log,
+  selectWorkspace(name) {
+    if (name !== workspace.name) handlers.workspace(name);
+  }
+});
 const handlers = {
+  find: finder.open,
   ask: conversation.open,
   ...mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, show, log,
     changed: () => document.dispatchEvent(new Event('astral-window-change')) }),
@@ -549,6 +557,7 @@ for (const button of all('button[data-layout]')) button.addEventListener('click'
 function renderResults() {
   const actions = [
     ['Open dashboard', 'Home', 'open dashboard'],
+    ['All plans', 'Find tasks and notes in every workspace', 'search plans'],
     ['Ask Astral', 'Local questions · Alt+A', 'open assistant'],
     ['Open plan', workspace.name + ' tasks and notes', 'open plan'],
     ['Focus sounds', 'Rain, Surf, Drift and Brown noise', 'focus sounds'],
@@ -589,7 +598,7 @@ function renderResults() {
     return;
   }
   const directLabel = {
-    ask: 'Ask Astral', calendar: 'Open calendar', clocks: 'World clocks', answer: exact.value?.result,
+    find: 'Search all plans', ask: 'Ask Astral', calendar: 'Open calendar', clocks: 'World clocks', answer: exact.value?.result,
     sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
     mini: 'Open mini timer', apps: 'Choose a Windows app',
@@ -676,7 +685,7 @@ document.addEventListener('keydown', event => {
   if (!$('dialog[open]') && !event.ctrlKey && !event.metaKey) {
     const action = event.altKey
       ? /^[1-4]$/.test(event.key) ? 'workspace ' + spaces[Number(event.key) - 1]
-        : { KeyA: 'open assistant', KeyC: 'open calendar', KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
+        : { KeyG: 'search plans', KeyA: 'open assistant', KeyC: 'open calendar', KeyT: 'focus rounds', KeyW: 'world clocks', KeyS: 'focus sounds', KeyR: 'reminders', KeyN: 'open plan', KeyL: 'arrange panels', KeyF: 'focus view', KeyM: desktop ? 'mini timer' : null }[event.code]
       : event.key === '?' ? 'shortcuts' : null;
     if (action) {
       event.preventDefault();

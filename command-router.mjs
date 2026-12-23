@@ -20,6 +20,9 @@ export function parseCommand(input) {
   const { command } = intent;
   if (['briefing', 'brief me', 'give me a briefing'].includes(command)) return { ok: true, action: 'briefing' };
   if (['ask', 'ask astral', 'assistant', 'open assistant', 'open chat'].includes(command)) return { ok: true, action: 'ask' };
+  if (['all plans', 'search plans', 'find'].includes(command)) return { ok: true, action: 'find' };
+  const find = input.trim().replace(/^astral[ ,]+/i, '').match(/^find\s+(.+)$/i);
+  if (find) return { ok: true, action: 'find', value: find[1] };
   const question = input.trim().replace(/^astral[ ,]+/i, '').match(/^ask (?:astral )?(.+)$/i);
   if (question) return { ok: true, action: 'ask', value: question[1] };
   if (command !== 'help' && questionTopic(command)) return { ok: true, action: 'ask', value: input.trim() };

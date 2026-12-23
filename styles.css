@@ -713,3 +713,25 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
   #ask-intro .mark { display: none }
   #ask-prompts { margin-block: 8px }
 }
+
+.plan-links { display: flex; border-top: 1px solid var(--line); justify-content: space-between; gap: 5px }
+.plan-links .text { border-top: 0; width: auto; gap: 4px; white-space: nowrap }
+.plan-links #plan-link::after { content: none }
+#finder { width: min(94vw, 600px); max-height: 92svh }
+#find-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px }
+#find-summary button { display: grid; gap: 5px; justify-content: stretch; text-align: left; padding: 10px; font-size: 13px; border: 1px solid var(--line); border-radius: 6px }
+#find-summary [aria-pressed=true] { border-color: var(--cyan); background: rgb(var(--accent) / .12) }
+#find-summary strong { font: 12px var(--mono); color: var(--cyan) }
+#find-summary progress { width: 100%; height: 5px; accent-color: var(--cyan) }
+#find-query { width: 100%; padding: 11px; margin: 14px 0 8px }
+.find-filters { display: flex; gap: 8px }
+.find-filters select { flex: 1; min-width: 0; font-size: 13px }
+#find-results { max-height: 35svh; overflow-y: auto }
+#find-results li { display: flex; gap: 6px; align-items: center; border-bottom: 1px solid var(--line) }
+#find-results button { font-size: 14px; outline-offset: -2px; padding: 10px 6px }
+#find-results button:hover { background: rgb(var(--accent) / .07) }
+.find-jump { flex: 1; flex-direction: column; align-items: flex-start; text-align: left; overflow-wrap: anywhere; min-width: 0; gap: 4px }
+.find-jump small, .find-remind { color: var(--cyan) }
+@media (max-width: 440px) {
+  #find-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}

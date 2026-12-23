@@ -8,7 +8,7 @@ internal sealed class VoiceSession : IDisposable
 {
     internal static readonly string[] Commands =
     [
-        "open assistant", "what is next", "show my tasks", "how much time is left",
+        "search plans", "open assistant", "what is next", "show my tasks", "how much time is left",
         "what is due", "what is on my calendar", "what do i have tomorrow", "how am i doing today",
         "how did i do this week", "how is my computer",
         "open calendar", "world clocks", "focus sounds", "stop sound", "open reminders", "open apps", "mini timer", "give me a briefing", "open focus view", "focus history", "focus rounds",

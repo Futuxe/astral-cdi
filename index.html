@@ -157,7 +157,10 @@
               <button id="next-action"></button>
             </div>
             <button id="plan-preview"></button>
-            <button class="text" id="plan-link">Edit plan</button>
+            <div class="plan-links">
+              <button class="text" id="plan-link">Edit plan</button>
+              <button class="text" id="find-open" title="Search all plans (Alt+G)" aria-haspopup="dialog">All plans</button>
+            </div>
           </div>
           <div id="log-card" hidden>
             <ol id="recent-list"></ol>
@@ -215,6 +218,7 @@
       <dt>Focus sounds</dt><dd>Alt + S</dd>
       <dt>Reminders</dt><dd>Alt + R</dd>
       <dt>Focus rounds</dt><dd>Alt + T</dd>
+      <dt>Search all plans</dt><dd>Alt + G</dd>
       <dt>Ask Astral</dt><dd>Alt + A</dd>
       <dt>Calendar</dt><dd>Alt + C</dd>
       <dt>World clocks</dt><dd>Alt + W</dd>
@@ -258,6 +262,25 @@
       <button id="round-end" hidden>End rounds</button>
     </div>
     <p>Use Start on the timer for each new phase. Only finished focus rounds count toward your daily goal. End rounds at any time to return to a single timer.</p>
+  </dialog>
+  <dialog id="finder" aria-labelledby="finder-title">
+    <div class="heading"><h2 id="finder-title">All plans</h2><button data-close>Close</button></div>
+    <div id="find-summary" aria-label="Task progress by workspace"></div>
+    <input id="find-query" type="search" maxlength="80" placeholder="Search tasks and notes…" aria-label="Search tasks and notes" autocomplete="off">
+    <div class="find-filters">
+      <select id="find-space" aria-label="Filter by workspace">
+        <option value="all">All workspaces</option>
+        <option>Focus</option><option>Studio</option><option>Rest</option><option>Notes</option>
+      </select>
+      <select id="find-kind" aria-label="Filter by type">
+        <option value="all">All items</option><option value="open">Open tasks</option>
+        <option value="done">Completed</option><option value="note">Notes</option>
+      </select>
+    </div>
+    <p id="find-feedback" role="status"></p>
+    <ul id="find-results"></ul>
+    <button class="text" id="find-more" hidden>Show more</button>
+    <p>Select a result to switch workspaces and edit it. Remind creates a separate draft for review.</p>
   </dialog>
   <dialog id="planner" aria-labelledby="planner-title">
     <div class="heading"><h2 id="planner-title">Workspace plan</h2><button data-close>Cancel</button></div>

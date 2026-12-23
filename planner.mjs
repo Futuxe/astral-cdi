@@ -181,7 +181,7 @@ export function mountPlanner({ $, workspace, storage, openPanel, log, show }) {
     input.value = note.value = '';
     list.replaceChildren();
   });
-  function edit({ task = '', line = '' } = {}) {
+  function edit({ task = '', line = '', match } = {}) {
     name = workspace.name;
     draft = planner.draft(name);
     removed = null;
@@ -197,6 +197,15 @@ export function mountPlanner({ $, workspace, storage, openPanel, log, show }) {
     countNote();
     drawTasks();
     openPanel('planner');
+    if (match?.name === name) {
+      const field = match.kind === 'note' ? note : list.children[match.index]?.querySelector('input[type=text]');
+      if (field) {
+        field.focus();
+        field.setSelectionRange(match.start, match.end);
+        field.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+    }
     (line ? note : input).focus();
   }
   function showPlan(active) {
@@ -211,7 +220,7 @@ export function mountPlanner({ $, workspace, storage, openPanel, log, show }) {
     $(id).addEventListener('click', () => edit());
   }
   return {
-    edit, display,
+    edit, display, copy: planner.draft,
     current: () => summary(planner.get(workspace.name)),
     openTasks: () => planner.get(workspace.name).tasks.filter(task => !task.done).map(task => task.text)
   };
