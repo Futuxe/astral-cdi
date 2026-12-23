@@ -735,3 +735,18 @@ input[type=checkbox] { width: 18px; height: 18px; cursor: pointer }
 @media (max-width: 440px) {
   #find-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+
+#wake-options { padding: 14px; margin: 12px 0; border: 1px solid var(--line); border-radius: 9px; background: rgb(var(--accent) / .045) }
+.wake-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+#wake-enable, #wake-strip, #compact-mute { border: 1px solid var(--line); padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--cyan) }
+#wake-options label { min-height: 34px; font-size: 14px }
+#wake-options p { margin: 7px 0 0 }
+#wake-strip { display: flex; margin: 0 0 12px; width: 100%; color: var(--hot) }
+#compact-mute { position: absolute; z-index: 3; top: 0; background: var(--bg); color: var(--hot) }
+[data-mini=on] #compact-mute { padding: 4px 8px; font-size: 11px }
+#wake-enable[aria-pressed=true], [data-wake=waiting] #talk { color: var(--hot); border-color: var(--hot) }
+[data-wake=waiting] .voice-state, [data-wake=awake] .voice-state { color: var(--hot); letter-spacing: .14em }
+[data-wake=awake] #talk { box-shadow: 0 0 32px rgb(var(--accent) / .29) }
+:root:not([data-mini=on]):not([data-quiet=on]) #compact-mute { display: none }
+#wake-strip { min-height: 31px; border-color: var(--hot) }
+[data-wake=paused] #wake-strip { color: var(--quiet); border-color: var(--line) }

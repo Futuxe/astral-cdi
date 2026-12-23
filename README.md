@@ -95,11 +95,21 @@ Use the pulse button beside the command palette to open quick actions and live s
 
 Briefings include the next unfinished task. Workspace notes are excluded. Review the text and choose **Read aloud** to start playback. The reader selects an English voice when available and remembers your choice for the current session. Only voices identified as local by the browser are listed. If none are available, the rest of the dashboard still works. Stop or close the reader to cancel speech. Closing the reader clears its text. The log records playback state only. The parser and reader require no API keys, model calls, Windows settings changes, or extra permissions.
 
+## Hands-free wake word on Windows
+
+1. Open **Settings**, select **English commands**, then choose **Listen for “Astral”**. Approve microphone use for this session. Wake mode starts off every time.
+2. Say **“Astral, show status”** in one phrase. Or say **“Astral”**, wait for **Listening**, then say one supported command within seven seconds. Try **“What is next”**, **“full screen”**, or **“exit full screen”**. The wake word alone runs no command.
+3. Say **“Astral, stop listening”**, click **Mute mic**, or press **Alt+Shift+M** in Astral to turn it off. Escape or “cancel” during the seven-second window cancels just that turn.
+
+The microphone stays active while Astral is in the background or minimized. A wake can restore the window. Windows checks speech locally against a fixed vocabulary. No continuous transcript, recording, online transcription, or wake-word service is used. **Wake word on** means the microphone is active. When the reader or voice review opens, Astral pauses the microphone and resumes after closing the panel. Closing or reloading the app, locking Windows, or suspending the PC ends the session.
+
+Nearby voices or audio playback can activate the listener. Choose **Review every wake command** for manual approval. Otherwise supported dashboard commands run hands-free. Timer resets and replacing an in-progress timer still require review. Edits are protected and opening a Windows utility requires a separate confirmation. In voice review, choose **Discard** to cancel. The microphone help panel lists supported phrases.
+
 ## Microphone and permissions
 
-On Windows, choose **Push to talk** or press Space with the dashboard background focused. Approve a single microphone request, then say “Astral, give me a briefing”, “Astral, switch to Studio”, or “Astral, start a five minute timer”. The help link below the button lists every supported phrase. Astral uses an installed English speech recognizer with a fixed grammar. It stops after one command or at most nine seconds. No wake-word service runs.
+On Windows, choose **Push to talk** or press Space with the dashboard background focused. Approve a single microphone request, then say “Astral, give me a briefing”, “Astral, switch to Studio”, or “Astral, start a five minute timer”. The help link below the button lists every supported phrase. Astral uses an installed English speech recognizer with a fixed grammar. Push to talk stops after one command or at most nine seconds.
 
-Review the result and choose **Run command**. Escape cancels listening or discards the proposed command. Low-confidence results are rejected. There is no file access, app launching, or arbitrary text dictation through voice commands. The microphone stays off until you ask. If recognition is unavailable, type with Ctrl+K.
+For push to talk, review the result and choose **Run command**. Escape cancels listening or discards the proposed command. Low-confidence results are rejected. There is no file access, app launching, or arbitrary text dictation through voice commands. The microphone stays off until you ask. If recognition is unavailable, type with Ctrl+K.
 
 Choose **Settings → Microphone mode → Visualizer only** to disable recognition. The local browser preview supports only visualization, which requires HTTPS or localhost and enabled sphere motion. It uses a Web Audio level meter without recording audio. Stop, press Escape, switch panels, or hide the dashboard to release the input. Astral does not save or upload audio.
 

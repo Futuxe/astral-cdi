@@ -91,6 +91,7 @@
 
       <section class="center" aria-label="Astral voice interface">
         <div class="instrument">
+          <button id="compact-mute" hidden title="Stop wake listening">Mute mic</button>
           <button id="mini-due" hidden></button>
           <canvas id="core" width="600" height="600" aria-hidden="true"></canvas>
         </div>
@@ -224,6 +225,7 @@
       <dt>Ask Astral</dt><dd>Alt + A</dd>
       <dt>Calendar</dt><dd>Alt + C</dd>
       <dt>World clocks</dt><dd>Alt + W</dd>
+      <dt id="mute-shortcut" hidden>Turn off wake word</dt><dd id="mute-key" hidden>Alt + Shift + M</dd>
       <dt>Microphone shortcut</dt><dd>Space</dd>
       <dt>Cancel or go back</dt><dd>Esc</dd>
       <dt>Keyboard shortcuts</dt><dd>?</dd>
@@ -454,6 +456,15 @@
     <label>Sphere motion<select id="motion"><option value="system">System preference</option><option value="eco">Economy · 15 FPS</option><option value="off">Still</option><option value="on">Animated</option></select></label>
     <label>Space toggles microphone<input id="ptt-key" type="checkbox" checked></label>
     <label id="voice-mode-row" hidden>Microphone mode<select id="voice-mode"><option value="command">English commands</option><option value="levels">Visualizer only</option></select></label>
+    <section id="wake-options" hidden aria-labelledby="wake-title">
+      <div class="wake-head">
+        <h2 id="wake-title"><svg><use href="#mic"/></svg>Wake word</h2>
+        <button id="wake-enable" aria-pressed="false">Listen for “Astral”</button>
+      </div>
+      <p id="wake-note">Optional for this session. The microphone stays on locally, including while minimized. Nearby voices can trigger commands. Say “Astral, stop listening” or use Mute mic to turn it off.</p>
+      <label>Review every wake command<input id="wake-review" type="checkbox"></label>
+      <p>Timer resets and replacements always need review. Opening another app requires separate confirmation.</p>
+    </section>
     <p>Appearance and shortcut preferences are saved on this device. Your plans and layouts are stored locally.</p>
     <button class="text" data-panel="shortcuts">Keyboard shortcuts <kbd>?</kbd></button>
     <button class="text" data-panel="voice-info">How the microphone works<svg><use href="#arrow"/></svg></button>
@@ -462,7 +473,9 @@
     <div class="heading"><h2 id="voice-title">Microphone</h2><button data-close>Close</button></div>
     <div id="native-help" hidden>
       <p>Press Push to talk and approve a single request. Say “Astral” followed by a command. Review the result and choose Run command or Cancel.</p>
-      <p>An installed English speech recognizer is required. Listening stops after nine seconds at most. No background listening, uploads, or audio files.</p>
+      <p>Push to talk stops after nine seconds. For hands-free use, choose Settings → Listen for “Astral”. Say “Astral, show status” or say “Astral”, wait for Listening, then give one command within seven seconds.</p>
+      <p>Wake mode stays on until you stop it or leave the session. Read aloud and voice review pause the microphone. Say “Astral, stop listening” or press Alt+Shift+M to turn it off.</p>
+      <p>Both modes use an installed English recognizer. Audio stays local and is never saved.</p>
       <details><summary>English voice commands</summary><ul id="voice-phrases"></ul></details>
     </div>
     <p id="visualizer-help">The visualizer lets the sphere respond to your microphone level. It does not interpret commands. Stop or press Escape to release the microphone.</p>
@@ -474,6 +487,7 @@
     <blockquote id="heard"></blockquote>
     <div class="quick-grid"><button data-close autofocus>Discard</button><button id="accept-voice">Run command</button></div>
   </dialog>
+  <button id="wake-strip" hidden></button>
   <div id="focus-announcement" role="status" class="sr-only"></div>
   <div id="toast" role="status"></div>
 </body>

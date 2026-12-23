@@ -1,3 +1,4 @@
+import { createWakeSession, reviewWakeCommand } from './wake.mjs';
 import { mountFinder } from './plan-finder.mjs';
 import { mountConversation } from './conversation.mjs';
 import { mountCalendar } from './calendar.mjs';
@@ -34,7 +35,7 @@ const workspace = createWorkspace(storage.load('workspace'));
 
 const meter = createMeter(window.AudioContext);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-const core = mountCore($('#core'), () => voice.level || meter.level());
+const core = mountCore($('#core'), () => wake.level || voice.level || meter.level());
 const dateFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', month: 'long', day: 'numeric' });
 const palette = $('#launcher');
 const query = $('#launcher-query');
@@ -80,16 +81,18 @@ function updateMotion() {
 function updatePreferences() {
   root.dataset.theme = preferences.theme;
   $('#voice-mode-row').hidden = !desktop;
+  $('#wake-options').hidden = !voiceCommands;
+  $('#mute-shortcut').hidden = $('#mute-key').hidden = !desktop;
+  if (!voiceCommands && wake.active) wake.stop();
   $('#voice-mode').value = voiceCommands ? 'command' : 'levels';
   $('#native-help').hidden = !voiceCommands;
   $('#visualizer-help').hidden = voiceCommands;
   $('#mic-help').textContent = voiceCommands ? 'Say “Astral…” · English commands' : 'Audio visualizer · Local only';
-  if (!voiceCommands) $('#talk span').textContent = 'Start visualizer';
-  else $('#talk span').textContent = 'Push to talk';
+  if (!wake.active) $('#talk span').textContent = voiceCommands ? 'Push to talk' : 'Start visualizer';
   $('#theme').value = preferences.theme;
   $('#motion').value = preferences.motion;
   $('#ptt-key').checked = preferences.shortcut;
-  $('#talk kbd').hidden = !preferences.shortcut;
+  $('#talk kbd').hidden = !preferences.shortcut || wake.active;
   updateMotion();
 }
 
@@ -141,7 +144,102 @@ const voice = createVoiceSession({
     show(message);
   }
 });
+let wakeProposal;
+const wakeLabels = {
+  off: 'Off', requesting: 'Mic permission', waiting: 'Wake word on', awake: 'Listening',
+  paused: 'Wake word paused', resuming: 'Resuming', stopping: 'Stopping'
+};
+function showWakeIndicator() {
+  const panel = $('dialog[open]');
+  const strip = $('#wake-strip');
+  strip.hidden = !wake.active || !panel || panel.id === 'preferences';
+  if (!strip.hidden) {
+    strip.textContent = wakeLabels[wake.state] + ' · Turn off wake word';
+    if (strip.parentElement !== panel) panel.querySelector('.heading').after(strip);
+  }
+  $('#compact-mute').hidden = !wake.active;
+  $('#compact-mute').textContent = wake.state === 'awake' ? 'Listening · Mute' : 'Mute mic';
+}
+function renderWake(state) {
+  const before = root.dataset.wake;
+  root.dataset.wake = state;
+  const active = state !== 'off';
+  const button = $('#wake-enable');
+  button.textContent = active ? 'Turn off wake word' : 'Listen for “Astral”';
+  button.setAttribute('aria-pressed', String(active));
+  button.disabled = state === 'stopping';
+  $('#talk kbd').hidden = active || !preferences.shortcut;
+  if (!active) {
+    if (wakeProposal) {
+      wakeProposal = undefined;
+      $('#voice-review').close();
+    }
+    renderMic('idle');
+    if (reader.active) sound.duck(true);
+    log('Wake microphone off');
+  } else {
+    root.dataset.mic = state === 'awake' ? 'listening' : state;
+    $('#voice-state').textContent = wakeLabels[state];
+    $('#talk span').textContent = state === 'requesting' ? 'Cancel' : 'Mute mic';
+    $('#voice-cancel').hidden = state !== 'awake';
+    talk.disabled = state === 'stopping';
+    talk.setAttribute('aria-pressed', 'true');
+    sound.duck(state === 'awake' || reader.active);
+    if (state === 'waiting' && before === 'requesting') {
+      log('Wake microphone on');
+      show('Say “Astral” followed by a command.');
+    }
+  }
+  showWakeIndicator();
+}
+function handleWakeCommand(command, phrase) {
+  const current = $('dialog[open]');
+  if (current && (['planner','reminders','reader','voice-review','rounds','focus-report','arrange'].includes(current.id) ||
+      (current.id === 'assistant' && $('#ask-query').value.trim()) ||
+      (current.id === 'launcher' && query.value.trim()))) {
+    $('#wake-strip').textContent = 'Close this panel first · Turn off wake word';
+    log('Voice action skipped while editing');
+    return;
+  }
+  const intent = parseCommand(command);
+  if (!intent.ok || !voiceCommands) return;
+  log('Wake command recognized');
+  if (reviewWakeCommand(intent, timer, $('#wake-review').checked)) {
+    wakeProposal = command;
+    $('#heard').textContent = 'Astral ' + phrase;
+    openPanel('voice-review');
+    return;
+  }
+  if (current && current.id !== 'assistant') current.close();
+  if (current?.id === 'assistant' && intent.action !== 'ask') current.close();
+  if (root.dataset.quiet === 'on' && !['timer','stopSound','quiet','fullscreen'].includes(intent.action)) focus.quiet(false);
+  run(command);
+}
+const wake = createWakeSession({
+  send: data => desktop.postMessage(data),
+  update: renderWake,
+  command: handleWakeCommand,
+  report(reason) {
+    show({
+      denied: 'Wake microphone declined. Push to talk is still available.',
+      unavailable: 'Wake mode stopped. Check your English recognizer and microphone.',
+      timeout: 'No command heard. Waiting for “Astral”.',
+      retry: 'Try “Astral, show status”.',
+      off: 'Wake microphone off.'
+    }[reason]);
+  }
+});
+$('#wake-enable').addEventListener('click', () => {
+  if (wake.active) { wake.stop(); return; }
+  if (!desktop || !voiceCommands || ptt.state !== 'idle' || voice.state !== 'idle') return;
+  $('#preferences').close();
+  wake.start();
+});
+$('#compact-mute').addEventListener('click', wake.stop);
+$('#wake-strip').addEventListener('click', wake.stop);
+window.addEventListener('pagehide', wake.stop);
 if (desktop) {
+  desktop.addEventListener('message', event => wake.receive(event.data));
   desktop.addEventListener('message', event => voice.receive(event.data));
   for (const phrase of spokenPhrases) {
     const row = document.createElement('li');
@@ -150,12 +248,15 @@ if (desktop) {
   }
 }
 $('#accept-voice').addEventListener('click', () => {
-  const command = voice.take();
+  const command = wakeProposal ?? voice.take();
+  wakeProposal = undefined;
   $('#voice-review').close();
   if (command) run(command);
 });
 $('#voice-review').addEventListener('close', () => {
-  if (voice.take()) log('Voice command discarded');
+  if ($('#voice-review').open) return;
+  if (voice.take() || wakeProposal) log('Voice command discarded');
+  wakeProposal = undefined;
   $('#heard').textContent = '';
 });
 
@@ -184,6 +285,7 @@ function cancelAudio() {
   log('Capture cancelled');
 }
 function toggleAudio() {
+  if (wake.active) { wake.stop(); return; }
   if (voiceCommands) {
     if (voice.state === 'idle') voice.start();
     else voice.cancel();
@@ -200,7 +302,7 @@ function toggleAudio() {
   }
 }
 talk.addEventListener('click', toggleAudio);
-$('#voice-cancel').addEventListener('click', cancelAudio);
+$('#voice-cancel').addEventListener('click', () => wake.active ? wake.cancelTurn() : cancelAudio());
 window.addEventListener('pagehide', cancelAudio);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -250,7 +352,7 @@ function drawStatus() {
     ...getResources(),
     ['Workspace', workspace.name + ' · ' + workspace.layout],
     ['Timer', $('#remaining').textContent + (timer.running ? ' running' : ' stopped')],
-    ['Microphone', root.dataset.mic === 'listening' ? 'Listening' : root.dataset.mic === 'requesting' ? 'Requesting' : 'Off'],
+    ['Microphone', wake.active ? wakeLabels[wake.state] : root.dataset.mic === 'listening' ? 'Listening' : root.dataset.mic === 'requesting' ? 'Requesting' : 'Off'],
     ['Local voices', localVoices(engine).length],
     ['Session', $('#uptime').textContent]
   ];
@@ -314,11 +416,20 @@ function openPanel(id) {
   if (id === 'arrange') previewLayout(workspace.positions);
   if (id === 'reader') refreshVoices();
   panel.showModal();
+  syncWakePanel();
   core.covered(true);
   if (id === 'preferences') log('Settings opened');
   if (id === 'projects') log('Projects opened');
 }
-for (const dialog of all('dialog')) dialog.addEventListener('close', () => core.covered(Boolean($('dialog[open]'))));
+function syncWakePanel() {
+  if (!wake.active) return;
+  wake.pause($('#reader').open || $('#voice-review').open);
+  showWakeIndicator();
+}
+for (const dialog of all('dialog')) dialog.addEventListener('close', () => {
+  core.covered(Boolean($('dialog[open]')));
+  syncWakePanel();
+});
 for (const button of all('[data-panel]')) button.addEventListener('click', () => openPanel(button.dataset.panel));
 for (const button of all('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 
@@ -670,6 +781,16 @@ results.addEventListener('keydown', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing) return;
+  if (wake.active && event.altKey && event.shiftKey && event.code === 'KeyM') {
+    event.preventDefault();
+    wake.stop();
+    return;
+  }
+  if (wake.state === 'awake' && event.key === 'Escape') {
+    event.preventDefault();
+    wake.cancelTurn();
+    return;
+  }
   if (root.dataset.mini === 'on') {
     if (event.altKey && event.code === 'KeyS') { event.preventDefault(); sound.stop(); return; }
     if (event.key === 'Escape' || (event.altKey && event.code === 'KeyM')) {

@@ -11,7 +11,7 @@ internal sealed class VoiceSession : IDisposable
         "search plans", "open assistant", "what is next", "show my tasks", "how much time is left",
         "what is due", "what is on my calendar", "what do i have tomorrow", "how am i doing today",
         "how did i do this week", "how is my computer",
-        "open calendar", "world clocks", "focus sounds", "stop sound", "open reminders", "open apps", "mini timer", "give me a briefing", "open focus view", "focus history", "focus rounds",
+        "full screen", "exit full screen", "open calendar", "world clocks", "focus sounds", "stop sound", "open reminders", "open apps", "mini timer", "give me a briefing", "open focus view", "focus history", "focus rounds",
         "show status", "what time is it", "what day is it", "open projects",
         "open activity", "open settings", "open plan", "open reader",
         "switch to focus", "switch to studio", "switch to rest", "switch to notes",
@@ -48,16 +48,19 @@ internal sealed class VoiceSession : IDisposable
         return new Grammar(grammar);
     }
 
+    internal static RecognizerInfo? EnglishRecognizer() =>
+        SpeechRecognitionEngine.InstalledRecognizers()
+            .Where(r => r.Culture.TwoLetterISOLanguageName == "en")
+            .OrderByDescending(r => r.Culture.Name == "en-US")
+            .FirstOrDefault();
+
     internal void Start(int id)
     {
         if (engine != null) End("cancelled");
         request = id;
         try
         {
-            var installed = SpeechRecognitionEngine.InstalledRecognizers()
-                .Where(r => r.Culture.TwoLetterISOLanguageName == "en")
-                .OrderByDescending(r => r.Culture.Name == "en-US")
-                .FirstOrDefault();
+            var installed = EnglishRecognizer();
             if (installed == null) { End("unavailable"); return; }
 
             engine = new SpeechRecognitionEngine(installed);

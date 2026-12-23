@@ -44,8 +44,31 @@ internal static class Program
         }
         finally { fixture.Delete(true); }
 
+        var gate = new WakeGate();
+        static void Expect((string Status, string? Phrase) actual, string status, string? phrase = null)
+        {
+            if (actual != (status, phrase)) throw new Exception($"Wake decision {actual} instead of {status}");
+        }
+        Expect(gate.Accept("show status", .99f, 100), "ignore");
+        Expect(gate.Accept("Astral", .50f, 110), "ignore");
+        Expect(gate.Accept("Jarvis show status", .99f, 120), "ignore");
+        Expect(gate.Accept("Astral", .96f, 130), "awake");
+        Expect(gate.Accept("show status", .96f, 150), "command", "show status");
+        Expect(gate.Accept("show status", .96f, 160), "ignore");
+        Expect(gate.Accept("Astral", .90f, 200), "awake");
+        Expect(gate.Accept("reset timer", .98f, 200 + WakeGate.WindowMs), "ignore");
+        Expect(gate.Accept("Astral full screen", .9f, 8200), "command", "full screen");
+        Expect(gate.Accept("Astral open notepad", .99f, 8250), "ignore");
+        Expect(gate.Accept("Astral", .98f, 8300), "awake");
+        Expect(gate.Accept("show status", .1f, 8310), "retry");
+        Expect(gate.Accept("show status", .99f, 8330), "ignore");
+        Expect(gate.Accept("Astral stop listening", .9f, 8400), "off");
+        Console.WriteLine("Passed wake gate, timeout, unrecognized speech and one-command limit.");
+
         var culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         _ = VoiceSession.CommandGrammar(culture);
+        _ = WakeListener.GrammarFor(culture, true);
+        _ = WakeListener.GrammarFor(culture, false);
         var installed = SpeechRecognitionEngine.InstalledRecognizers()
             .FirstOrDefault(r => r.Culture.TwoLetterISOLanguageName == "en");
         if (installed == null)
@@ -61,6 +84,25 @@ internal static class Program
             if (!string.Equals(result?.Text, phrase, StringComparison.OrdinalIgnoreCase))
                 throw new Exception("Speech grammar emulation failed for " + phrase);
         }
+        engine.UnloadAllGrammars();
+        var wakeGrammar = WakeListener.GrammarFor(installed.Culture, false);
+        var followUp = WakeListener.GrammarFor(installed.Culture, true);
+        engine.LoadGrammar(wakeGrammar);
+        engine.LoadGrammar(followUp);
+        if (engine.EmulateRecognize("show status") != null)
+            throw new Exception("Unprefixed command recognized in standby");
+        foreach (var phrase in new[] { "Astral", "Astral show status", "Astral stop listening", "Astral full screen" })
+        {
+            var result = engine.EmulateRecognize(phrase);
+            if (!string.Equals(result?.Text, phrase, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Wake grammar emulation failed for " + phrase);
+        }
+        followUp.Enabled = true;
+        if (engine.EmulateRecognize("show status") == null)
+            throw new Exception("The post-wake command grammar did not accept a follow-up");
+        followUp.Enabled = false;
+        if (engine.EmulateRecognize("show status") != null)
+            throw new Exception("Follow-up grammar still enabled");
         Console.WriteLine("Passed speech grammar emulation without microphone input.");
     }
 
@@ -194,6 +236,13 @@ internal static class Program
                       click('#tab-log');
                       check(!$('#log-card').hidden && $('#recent-list').children.length === 3, 'log');
                       click('#settings');
+                      check(!$('#wake-options').hidden && $('#wake-enable').getAttribute('aria-pressed') === 'false', 'wake default off');
+                      $('#voice-mode').value = 'levels';
+                      $('#voice-mode').dispatchEvent(new Event('change', {bubbles:true}));
+                      check($('#wake-options').hidden, 'visualizer has no wake requests');
+                      $('#voice-mode').value = 'command';
+                      $('#voice-mode').dispatchEvent(new Event('change', {bubbles:true}));
+                      check(!$('#wake-options').hidden, 'wake available in command mode');
                       $('#theme').value = 'sakura';
                       $('#theme').dispatchEvent(new Event('change', {bubbles: true}));
                       check(document.documentElement.dataset.theme === 'sakura', 'theme');

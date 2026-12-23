@@ -21,11 +21,18 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         voice = new VoiceSession(Dispatcher, Send);
+        wake = new WakeListener(Dispatcher, WakeEvent,
+            level => Send(new { type = "wake", id = wakeId, status = "level", level }));
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerChanged;
         Loaded += OnLoaded;
         Deactivated += (_, _) => voice.CancelActive();
         Closed += (_, _) =>
         {
             closed = true;
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
+            SystemEvents.PowerModeChanged -= OnPowerChanged;
+            StopWake();
             activeScan?.Cancel();
             voice.Dispose();
             AstralView.Dispose();
@@ -53,7 +60,7 @@ public partial class MainWindow : Window
             core.SetVirtualHostNameToFolderMapping(AppHost, webRoot, CoreWebView2HostResourceAccessKind.Deny);
             core.PermissionRequested += OnPermissionRequested;
             core.NavigationStarting += OnNavigationStarting;
-            core.ProcessFailed += (_, _) => voice.CancelActive();
+            core.ProcessFailed += (_, _) => { voice.CancelActive(); StopWake(report: false); };
             core.WebMessageReceived += OnWebMessageReceived;
             core.NewWindowRequested += (_, args) => args.Handled = true;
             core.Navigate($"https://{AppHost}/index.html");
@@ -70,7 +77,7 @@ public partial class MainWindow : Window
     {
         e.SavesInProfile = false;
         var isAstralOrigin = IsAstralOrigin(e.Uri);
-        if (e.PermissionKind != CoreWebView2PermissionKind.Microphone || !isAstralOrigin || !e.IsUserInitiated)
+        if (wakeId != 0 || pendingWake != 0 || e.PermissionKind != CoreWebView2PermissionKind.Microphone || !isAstralOrigin || !e.IsUserInitiated)
         {
             e.State = CoreWebView2PermissionState.Deny;
             return;
@@ -95,6 +102,7 @@ public partial class MainWindow : Window
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!IsAstralOrigin(e.Uri)) { e.Cancel = true; return; }
+        StopWake(report: false);
         resumeFullscreen = false;
         if (dashboard != null) SetMini(false);
         if (windowed != null) SetFullscreen(false);
@@ -113,7 +121,7 @@ public partial class MainWindow : Window
             var data = message.RootElement;
             if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("type", out var type)
                 || type.ValueKind != JsonValueKind.String) return;
-            if (HandleWindowTool(type.GetString(), data)) return;
+            if (HandleWake(type.GetString(), data) || HandleWindowTool(type.GetString(), data)) return;
             if (type.GetString() == "sample-resources")
             {
                 Send(resources.Sample());
@@ -129,7 +137,7 @@ public partial class MainWindow : Window
                     voice.Cancel(id);
                     return;
                 }
-                if (prompting || !IsActive)
+                if (wakeId != 0 || prompting || !IsActive)
                 {
                     Send(new { type = "voice", id, status = "denied" });
                     return;

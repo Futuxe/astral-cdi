@@ -19,6 +19,7 @@
     <Content Include="..\mark.svg" Link="web\mark.svg" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\assistant.mjs" Link="web\assistant.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\voice.mjs" Link="web\voice.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\wake.mjs" Link="web\wake.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\planner.mjs" Link="web\planner.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\plan-finder.mjs" Link="web\plan-finder.mjs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\focus.mjs" Link="web\focus.mjs" CopyToOutputDirectory="PreserveNewest" />
