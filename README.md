@@ -22,6 +22,8 @@ The segmented ring around the sphere shows the fraction of time remaining. Its c
 
 ## Windows controls
 
+Use **F11**, the expand button or the `fullscreen` command for borderless fullscreen on the current monitor. Press F11 again or Escape on the dashboard to restore the previous window. Escape first dismisses an open panel, focus view or push-to-talk session. The mini timer temporarily leaves fullscreen and restores it when you return.
+
 Press **Alt+M** or use the mini-window icon on the timer. The small timer shares the current session and stays above other windows. Use **Unpin** to let other windows cover it. Press **Escape** or select **Restore** to bring back the previous size and position. Closing the window exits Astral.
 
 Type `open apps` in Commands or choose **Windows apps** in System status. The chooser supports Calculator, Notepad, and Paint. Typing an app name selects it in the chooser. Choose the app and confirm the Windows prompt to launch it. No files or arguments are passed. If an app is missing, Astral reports that and leaves the system unchanged.

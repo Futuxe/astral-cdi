@@ -1,6 +1,12 @@
 export function mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio, log, show, changed = () => {} }) {
   if (!desktop) return {};
   const send = type => desktop.postMessage({ type });
+  const fullscreen = $('#fullscreen');
+  fullscreen.hidden = false;
+  function setFullscreen(active = root.dataset.fullscreen !== 'on') {
+    send(active ? 'fullscreen-enter' : 'fullscreen-exit');
+  }
+  fullscreen.addEventListener('click', () => setFullscreen());
   const targets = [...all('[data-app]')];
   let pending = false;
   function mini() {
@@ -28,6 +34,16 @@ export function mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio
     });
   }
   desktop.addEventListener('message', ({ data }) => {
+    if (data?.type === 'fullscreen-state' && typeof data.active === 'boolean') {
+      root.dataset.fullscreen = data.active ? 'on' : 'off';
+      fullscreen.title = (data.active ? 'Exit' : 'Enter') + ' fullscreen (F11)';
+      fullscreen.setAttribute('aria-label', fullscreen.title);
+      fullscreen.setAttribute('aria-pressed', String(data.active));
+      $('#fullscreen use').setAttribute('href', data.active ? '#shrink' : '#expand');
+      if (data.ok === false) show('Fullscreen is unavailable.');
+      else log(data.active ? 'Fullscreen entered' : 'Window restored');
+      return;
+    }
     if (data?.type === 'app-result' && pending) {
       pending = false;
       for (const button of targets) button.disabled = false;
@@ -53,5 +69,5 @@ export function mountWindowTools({ desktop, $, all, root, openPanel, cancelAudio
     else $('#mini-open').focus();
     changed();
   });
-  return { mini, apps };
+  return { mini, apps, fullscreen: setFullscreen };
 }

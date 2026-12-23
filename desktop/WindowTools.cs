@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -26,18 +28,84 @@ internal sealed record AppChoice(string Label, string FileName)
 public partial class MainWindow
 {
     private sealed record SavedWindow(Rect Bounds, WindowState State, bool Pinned, ResizeMode Resize,
-        double MinWidth, double MinHeight, double Zoom);
+        double MinWidth, double MinHeight, double Zoom, WindowStyle Style);
 
     private SavedWindow? dashboard;
+    private SavedWindow? windowed;
+    private bool resumeFullscreen;
+
+    private SavedWindow SnapshotWindow() => new(
+        WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds,
+        WindowState, Topmost, ResizeMode, MinWidth, MinHeight, AstralView.ZoomFactor, WindowStyle);
+
+    private void RestoreWindow(SavedWindow saved)
+    {
+        WindowState = WindowState.Normal;
+        WindowStyle = saved.Style;
+        Topmost = saved.Pinned;
+        ResizeMode = saved.Resize;
+        MinWidth = saved.MinWidth;
+        MinHeight = saved.MinHeight;
+        Left = saved.Bounds.Left;
+        Top = saved.Bounds.Top;
+        Width = saved.Bounds.Width;
+        Height = saved.Bounds.Height;
+        AstralView.ZoomFactor = saved.Zoom;
+        WindowState = saved.State;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public int Left, Top, Right, Bottom;
+        public int WorkLeft, WorkTop, WorkRight, WorkBottom;
+        public uint Flags;
+    }
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    private bool SetFullscreen(bool enabled)
+    {
+        if (dashboard != null) return false;
+        if (enabled == (windowed != null)) return true;
+        if (!enabled)
+        {
+            RestoreWindow(windowed!);
+            windowed = null;
+            return true;
+        }
+        // Work in monitor pixels, including the taskbar strip and negative display origins.
+        var handle = new WindowInteropHelper(this).Handle;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        const uint nearest = 2, noZOrder = 4, frameChanged = 32;
+        if (!GetMonitorInfo(MonitorFromWindow(handle, nearest), ref info)) return false;
+        windowed = SnapshotWindow();
+        WindowState = WindowState.Normal;
+        MinWidth = MinHeight = 0;
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        if (SetWindowPos(handle, IntPtr.Zero, info.Left, info.Top, info.Right - info.Left,
+            info.Bottom - info.Top, noZOrder | frameChanged)) return true;
+        RestoreWindow(windowed);
+        windowed = null;
+        return false;
+    }
+
+    private void SendFullscreen(bool ok) => Send(new { type = "fullscreen-state", active = windowed != null, ok });
 
     private void SetMini(bool mini)
     {
         if (mini && dashboard == null)
         {
             voice.CancelActive();
-            var bounds = WindowState == WindowState.Normal
-                ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
-            dashboard = new(bounds, WindowState, Topmost, ResizeMode, MinWidth, MinHeight, AstralView.ZoomFactor);
+            resumeFullscreen = windowed != null;
+            if (resumeFullscreen) SetFullscreen(false);
+            dashboard = SnapshotWindow();
             WindowState = WindowState.Normal;
             MinWidth = 340;
             MinHeight = 208;
@@ -50,16 +118,9 @@ public partial class MainWindow
         else if (!mini && dashboard is { } saved)
         {
             dashboard = null;
-            Topmost = saved.Pinned;
-            ResizeMode = saved.Resize;
-            MinWidth = saved.MinWidth;
-            MinHeight = saved.MinHeight;
-            Left = saved.Bounds.Left;
-            Top = saved.Bounds.Top;
-            Width = saved.Bounds.Width;
-            Height = saved.Bounds.Height;
-            AstralView.ZoomFactor = saved.Zoom;
-            WindowState = saved.State;
+            RestoreWindow(saved);
+            if (resumeFullscreen) SendFullscreen(SetFullscreen(true));
+            resumeFullscreen = false;
         }
     }
 
@@ -72,6 +133,10 @@ public partial class MainWindow
     {
         switch (type)
         {
+            case "fullscreen-enter":
+            case "fullscreen-exit":
+                SendFullscreen(!prompting && SetFullscreen(type == "fullscreen-enter"));
+                return true;
             case "mini-enter":
             case "mini-exit":
                 if (!prompting) SetMini(type == "mini-enter");

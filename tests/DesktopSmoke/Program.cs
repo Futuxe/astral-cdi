@@ -308,6 +308,11 @@ internal static class Program
                 if (result != "\"passed\"") throw new Exception("WebView2 interaction failed " + result);
                 var savedWidth = window.ActualWidth;
                 var savedHeight = window.ActualHeight;
+                await view.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown', {key:'F11'}))");
+                const string fillsDisplay = "document.documentElement.dataset.fullscreen === 'on' && Math.abs(innerWidth-screen.width)<=2 && Math.abs(innerHeight-screen.height)<=2";
+                await WaitFor(view, fillsDisplay);
+                if (window.WindowStyle != WindowStyle.None || window.Topmost)
+                    throw new Exception("Fullscreen should be borderless without forcing topmost");
                 await view.ExecuteScriptAsync("document.querySelector('#mini-open').click()");
                 await WaitFor(view, "document.documentElement.dataset.mini === 'on' && innerWidth < 450");
                 await WaitFor(view, "document.querySelector('#core').width <= 360 && document.querySelector('#core').width > 1");
@@ -324,6 +329,12 @@ internal static class Program
                 if (window.Topmost) throw new Exception("Timer still pinned");
                 await view.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))");
                 await WaitFor(view, "document.documentElement.dataset.mini === 'off' && innerWidth > 700");
+                await WaitFor(view, fillsDisplay);
+                await view.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))");
+                await WaitFor(view, "document.documentElement.dataset.fullscreen === 'off'");
+                await Task.Delay(250);
+                if (window.WindowStyle == WindowStyle.None) throw new Exception("Window frame still missing");
+                Console.WriteLine("Passed monitor coverage, fullscreen to mini and back, and Escape.");
                 if (window.Topmost || Math.Abs(window.ActualWidth - savedWidth) > 2 || Math.Abs(window.ActualHeight - savedHeight) > 2)
                     throw new Exception("Window restore failed");
                 Console.WriteLine("Passed mini timer pin, layout, timer continuity and restore smoke checks.");

@@ -30,6 +30,8 @@ export function parseCommand(input) {
   if (['world clocks', 'open world clocks', 'world clock', 'clocks'].includes(command)) return { ok: true, action: 'clocks' };
   if (['focus sounds', 'sounds', 'open sounds', 'soundscape'].includes(command)) return { ok: true, action: 'sound' };
   if (['stop sound', 'stop sounds'].includes(command)) return { ok: true, action: 'stopSound' };
+  if (['fullscreen', 'full screen', 'enter fullscreen'].includes(command)) return { ok: true, action: 'fullscreen', value: true };
+  if (['exit fullscreen', 'exit full screen'].includes(command)) return { ok: true, action: 'fullscreen', value: false };
   if (['mini timer', 'mini mode', 'compact timer', 'open mini timer'].includes(command)) return { ok: true, action: 'mini' };
   if (['apps', 'open apps', 'windows apps'].includes(command)) return { ok: true, action: 'apps' };
   const app = command.match(/^(?:open |launch )?(calculator|paint|notepad)$/);

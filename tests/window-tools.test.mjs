@@ -75,3 +75,19 @@ test('pin state and restore reflect native acknowledgement', () => {
   assert.equal($('#quiet-controls').hidden, true);
   assert.deepEqual(sent.map(s => s.type), ['mini-enter', 'mini-pin', 'mini-exit']);
 });
+
+test('fullscreen button and commands wait for native acknowledgement and restore', () => {
+  const { $, root, actions, sent, reply } = harness();
+  $('#fullscreen').click();
+  assert.equal(sent[0].type, 'fullscreen-enter');
+  assert.equal(root.dataset.fullscreen, undefined);
+  reply({ type: 'fullscreen-state', active: true, ok: true });
+  assert.equal(root.dataset.fullscreen, 'on');
+  assert.equal($('#fullscreen')['aria-pressed'], 'true');
+  dispatchCommand('exit fullscreen', actions);
+  assert.equal(sent.at(-1).type, 'fullscreen-exit');
+  reply({ type: 'fullscreen-state', active: false, ok: true });
+  assert.equal(root.dataset.fullscreen, 'off');
+  dispatchCommand('full screen', actions);
+  assert.equal(sent.at(-1).type, 'fullscreen-enter');
+});

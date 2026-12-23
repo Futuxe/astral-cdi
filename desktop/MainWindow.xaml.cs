@@ -95,7 +95,9 @@ public partial class MainWindow : Window
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!IsAstralOrigin(e.Uri)) { e.Cancel = true; return; }
+        resumeFullscreen = false;
         if (dashboard != null) SetMini(false);
+        if (windowed != null) SetFullscreen(false);
         voice.CancelActive();
         activeScan?.Cancel();
         pendingVoice = null;

@@ -585,6 +585,7 @@ function renderResults() {
     ['Focus history', 'Custom timer and daily goal', 'focus history']
   ];
   if (desktop) actions.push(
+    root.dataset.fullscreen === 'on' ? ['Exit fullscreen', 'F11', 'exit fullscreen'] : ['Enter fullscreen', 'F11', 'fullscreen'],
     ['Mini timer', 'Always on top · Alt+M', 'mini timer'],
     ['Windows apps', 'Calculator, Notepad, Paint', 'open apps'],
     ['Scan for projects', 'Choose a folder', 'scan projects']
@@ -601,7 +602,7 @@ function renderResults() {
     find: 'Search all plans', ask: 'Ask Astral', calendar: 'Open calendar', clocks: 'World clocks', answer: exact.value?.result,
     sound: 'Open focus sounds', stopSound: 'Stop focus sounds',
     reminders: exact.value?.text ? 'Review reminder' : 'Open reminders',
-    mini: 'Open mini timer', apps: 'Choose a Windows app',
+    fullscreen: exact.value ? 'Enter fullscreen' : 'Exit fullscreen', mini: 'Open mini timer', apps: 'Choose a Windows app',
     rounds: 'Review focus rounds', quiet: 'Open focus view', history: 'Focus history',
     arrange: 'Arrange panels', shortcuts: 'Keyboard shortcuts',
     plan: 'Edit ' + workspace.name + ' plan',
@@ -677,6 +678,17 @@ document.addEventListener('keydown', event => {
     }
     return;
   }
+  if (desktop && event.key === 'F11' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault();
+    if (!event.repeat) handlers.fullscreen();
+    return;
+  }
+  if (desktop && event.key === 'Escape' && root.dataset.fullscreen === 'on' && !$('dialog[open]') &&
+      root.dataset.quiet !== 'on' && voice.state === 'idle' && ptt.state === 'idle') {
+    event.preventDefault();
+    if (!event.repeat) handlers.fullscreen(false);
+    return;
+  }
   if (root.dataset.quiet === 'on') {
     if (event.key === 'Escape' && !$('dialog[open]')) focus.quiet(false);
     return;
@@ -712,6 +724,7 @@ function showConnection() {
 window.addEventListener('online', showConnection);
 window.addEventListener('offline', showConnection);
 const fullscreen = $('#fullscreen');
+if (desktop) $('#full-shortcut').hidden = $('#full-key').hidden = false;
 if (document.fullscreenEnabled && !desktop) {
   fullscreen.hidden = false;
   fullscreen.addEventListener('click', async () => {
@@ -723,6 +736,7 @@ if (document.fullscreenEnabled && !desktop) {
   document.addEventListener('fullscreenchange', () => {
     fullscreen.title = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen';
     fullscreen.setAttribute('aria-label', fullscreen.title);
+    $('#fullscreen use').setAttribute('href', document.fullscreenElement ? '#shrink' : '#expand');
   });
 }
 
