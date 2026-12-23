@@ -1,0 +1,217 @@
+import SwiftUI
+
+@main
+struct AstralApp: App {
+    var body: some Scene {
+        WindowGroup { Console().preferredColorScheme(.dark) }
+    }
+}
+
+private let ice = Color(red: 0.30, green: 0.91, blue: 1.0)
+private let night = Color(red: 0.012, green: 0.036, blue: 0.068)
+
+struct Console: View {
+    @StateObject private var assistant = Assistant()
+    @State private var draft = ""
+    @State private var settings = false
+    @Environment(\.scenePhase) private var phase
+    @FocusState private var composing: Bool
+
+    private var state: String {
+        if assistant.talking { return "Speaking" }
+        if assistant.busy { return "Thinking" }
+        if assistant.authorizing { return "Requesting access" }
+        if assistant.confirming { return assistant.listening ? "Say yes or no" : "Type yes or no" }
+        if assistant.listening { return "Listening for Astral" }
+        return assistant.enabled ? "Preparing microphone" : "Tap to listen"
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("ASTRAL").font(.headline).tracking(5)
+                    Label(assistant.link == nil ? "On iPhone" : "PC paired", systemImage: assistant.link == nil ? "iphone" : "desktopcomputer")
+                        .foregroundStyle(ice).font(.caption)
+                }
+                Spacer()
+                Button { assistant.speak.toggle() } label: {
+                    Image(systemName: assistant.speak ? "speaker.wave.2" : "speaker.slash")
+                        .frame(width: 44, height: 44)
+                }.accessibilityLabel(assistant.speak ? "Mute replies" : "Speak replies")
+                Button {
+                    assistant.stop()
+                    settings = true
+                } label: { Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44) }
+                    .accessibilityLabel("Settings")
+            }
+            ScrollView {
+                VStack(spacing: 20) {
+                    Button {
+                        composing = false
+                        assistant.toggle()
+                    } label: {
+                        VStack(spacing: 12) {
+                            Reactor(active: assistant.enabled || assistant.busy || assistant.talking)
+                                .frame(maxWidth: composing ? 132 : 312)
+                                .overlay {
+                                    Image(systemName: assistant.listening ? "waveform" : assistant.talking || assistant.busy ? "stop.fill" : "mic.fill")
+                                        .font(.title2).foregroundStyle(Color.white)
+                                }
+                            Text(state.uppercased()).font(.caption.monospaced().weight(.medium)).tracking(1.6)
+                                .foregroundStyle(ice)
+                        }
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(assistant.enabled || assistant.busy || assistant.talking ? "Stop and mute" : "Listen for Astral")
+                    if !assistant.lastCommand.isEmpty {
+                        Text(assistant.lastCommand).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Text(assistant.output).font(.title3).multilineTextAlignment(.center)
+                        .textSelection(.enabled).padding(.horizontal, 6)
+                    if assistant.confirming {
+                        HStack(spacing: 24) {
+                            Button("No") { assistant.submit("no") }
+                            Button("Yes") { assistant.submit("yes") }
+                        }.buttonStyle(.bordered).tint(ice)
+                    } else if assistant.lastCommand.isEmpty {
+                        HStack {
+                            ForEach(["Time", "Date", "Battery"], id: \.self) { item in
+                                Button(item) { assistant.submit(item) }
+                                    .buttonStyle(.bordered).tint(ice)
+                            }
+                        }
+                    }
+                }.frame(maxWidth: .infinity).padding(.vertical, 16)
+            }.scrollDismissesKeyboard(.interactively)
+            HStack {
+                TextField("Ask Astral", text: $draft, axis: .vertical)
+                    .focused($composing).lineLimit(1...4).submitLabel(.send).onSubmit(send)
+                Button(action: send) {
+                    Image(systemName: "arrow.up.circle.fill").font(.title).frame(width: 44, height: 44)
+                }.disabled(!canSend).foregroundStyle(canSend ? ice : .gray).accessibilityLabel("Send")
+            }.padding(.leading, 17).padding(.trailing, 4).padding(.vertical, 5)
+                .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 19))
+                .overlay(RoundedRectangle(cornerRadius: 19).stroke(ice.opacity(0.25)))
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .foregroundStyle(.white)
+        .background(RadialGradient(colors: [Color(red: 0.02, green: 0.12, blue: 0.18), night], center: .top, startRadius: 20, endRadius: 550).ignoresSafeArea())
+        .sheet(isPresented: $settings) { Preferences(assistant: assistant) }
+        .onChange(of: phase) { _, value in
+            if value == .active { assistant.resumeIfReady() }
+            else if value == .background || !assistant.authorizing { assistant.stop() }
+        }
+    }
+
+    var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !assistant.talking && !assistant.busy && !assistant.authorizing
+    }
+    func send() {
+        guard canSend else { return }
+        composing = false
+        assistant.submit(draft)
+        draft = ""
+    }
+}
+
+struct Reactor: View {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0/24, paused: !active || reduceMotion)) { tick in
+            Canvas { ctx, size in
+                let t = active && !reduceMotion ? tick.date.timeIntervalSinceReferenceDate : 0
+                let r = min(size.width, size.height) / 2
+                ctx.translateBy(x: size.width/2, y: size.height/2)
+                for i in 0..<120 {
+                    let major = i % 10 == 0
+                    let a = Double(i) * .pi / 60
+                    let length = major ? 0.066 : 0.022
+                    var p = Path()
+                    p.move(to: CGPoint(x: cos(a)*r*0.97, y: sin(a)*r*0.97))
+                    p.addLine(to: CGPoint(x: cos(a)*r*(0.97-length), y: sin(a)*r*(0.97-length)))
+                    ctx.stroke(p, with: .color(major ? ice : ice.opacity(0.38)), lineWidth: major ? 1.7 : 1)
+                }
+                for band in 0..<24 {
+                    var path = Path()
+                    let z = Double(band)
+                    for i in 0...180 {
+                        let a = Double(i)*Double.pi/90
+                        let breathing = 0.035*sin(3*a + z*0.23 + t*1.6) + 0.045*cos(4*a - z*0.12 - t)
+                        let radius = r * (0.32 + z*0.017 + breathing)
+                        let point = CGPoint(x: cos(a)*radius, y: sin(a)*radius)
+                        if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                    ctx.stroke(path, with: .color(ice.opacity(0.27 + 0.26*cos(z*0.52))), lineWidth: 0.95)
+                }
+                for i in 0..<3 {
+                    let start = Double(i)*120 + t*23
+                    var arc = Path()
+                    arc.addArc(center: .zero, radius: r*0.86, startAngle: .degrees(start),
+                               endAngle: .degrees(start+74), clockwise: false)
+                    ctx.stroke(arc, with: .color(ice), lineWidth: 1.6)
+                }
+            }
+        }.aspectRatio(1, contentMode: .fit).shadow(color: ice.opacity(0.65), radius: 5)
+            .background(RadialGradient(colors: [ice.opacity(0.22), .clear], center: .center, startRadius: 2, endRadius: 140))
+    }
+}
+
+struct Preferences: View {
+    @ObservedObject var assistant: Assistant
+    @Environment(\.dismiss) private var dismiss
+    @State private var address = ""
+    @State private var key = ""
+    @State private var detail = ""
+    @State private var connecting = false
+    @State private var pairing: Task<Void,Never>?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Voice") {
+                    Toggle("Speak replies", isOn: $assistant.speak)
+                    Text("Tap the orb and say “Astral, what time is it?” Voice recognition runs on this phone while Astral is open. Tap again to mute.").font(.footnote)
+                }
+                Section("Astral PC") {
+                    if let link = assistant.link {
+                        Text(link.address)
+                        Button("Forget this PC", role: .destructive) {
+                            do { try assistant.changePC(nil); detail = "" } catch { detail = error.localizedDescription }
+                        }
+                    } else {
+                        TextField("https://pc.example.ts.net", text: $address)
+                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField("Pairing key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button(connecting ? "Checking…" : "Pair with PC", action: pair).disabled(connecting)
+                    }
+                    if !detail.isEmpty { Text(detail).foregroundStyle(.orange).font(.footnote) }
+                    Text("Paired requests send command text and recent conversation to the PC, which can run actions and use your configured AI provider. Pair only with your own PC.").font(.footnote)
+                }
+                Section {
+                    Button("Clear this conversation") { assistant.clear(); dismiss() }
+                    Text("Clearing removes the conversation on this iPhone. The PC may keep its own history.").font(.footnote)
+                }
+            }.navigationTitle("Astral settings")
+                .toolbar { Button("Done") { dismiss() } }
+        }.onDisappear { pairing?.cancel(); key = "" }
+    }
+
+    func pair() {
+        guard let link = Link(address, key) else { detail = CompanionError.invalid.localizedDescription; return }
+        connecting = true
+        pairing = Task {
+            defer { connecting = false }
+            do {
+                try await link.verify()
+                try Task.checkCancellation()
+                try assistant.changePC(link)
+                dismiss()
+            } catch {
+                if !Task.isCancelled { detail = error.localizedDescription }
+            }
+        }
+    }
+}

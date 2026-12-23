@@ -1,0 +1,33 @@
+# Modified for Astral. See ASTRAL-CHANGES.md for attribution and scope.
+[package]
+name = "openjarvis-python"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "openjarvis_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+openjarvis-core = { path = "../astral-core" }
+openjarvis-engine = { path = "../astral-engine" }
+openjarvis-security = { path = "../astral-security" }
+openjarvis-tools = { path = "../astral-tools" }
+openjarvis-agents = { path = "../astral-agents" }
+openjarvis-traces = { path = "../astral-traces" }
+openjarvis-telemetry = { path = "../astral-telemetry" }
+openjarvis-learning = { path = "../astral-learning" }
+openjarvis-mcp = { path = "../astral-mcp" }
+openjarvis-sessions = { path = "../astral-sessions" }
+openjarvis-workflow = { path = "../astral-workflow" }
+openjarvis-skills = { path = "../astral-skills" }
+openjarvis-recipes = { path = "../astral-recipes" }
+openjarvis-templates = { path = "../astral-templates" }
+openjarvis-a2a = { path = "../astral-a2a" }
+openjarvis-scheduler = { path = "../astral-scheduler" }
+pyo3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+once_cell = { workspace = true }
+parking_lot = { workspace = true }

@@ -1,0 +1,14 @@
+# Modified for Astral. See ASTRAL-CHANGES.md for attribution and scope.
+[package]
+name = "openjarvis-mcp"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+openjarvis-core = { path = "../astral-core" }
+openjarvis-tools = { path = "../astral-tools" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }

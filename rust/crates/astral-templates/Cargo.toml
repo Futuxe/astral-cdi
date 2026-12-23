@@ -1,0 +1,11 @@
+# Modified for Astral. See ASTRAL-CHANGES.md for attribution and scope.
+[package]
+name = "openjarvis-templates"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+openjarvis-core = { path = "../astral-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
