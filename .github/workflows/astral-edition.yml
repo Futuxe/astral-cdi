@@ -98,7 +98,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .venv\Scripts\python.exe scripts/check_voice.py
   iphone:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v6
@@ -120,3 +120,38 @@ jobs:
           name: Astral-iPhone-Simulator
           path: Astral-Simulator.zip
           retention-days: 30
+  publish:
+    # Only the named import commit may create the independent source branch.
+    # This job never builds or runs code from the source artifact.
+    if: github.repository == 'Futuxe/astral-cdi' && github.ref == 'refs/heads/astral-import' && startsWith(github.event.head_commit.message, 'Publish verified Astral edition')
+    needs: [source, windows, voice, iphone]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: Astral-source
+          path: output
+      - name: Create the new source branch without touching main
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(git ls-remote --heads origin refs/heads/astral-edition)"
+          export GIT_DIR="$GITHUB_WORKSPACE/.git"
+          export GIT_WORK_TREE="$GITHUB_WORKSPACE/output"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/edition-index"
+          cd "$GIT_WORK_TREE"
+          for path in 'Start Astral.cmd' 'Setup Astral.cmd' README.md LICENSE NOTICE src/astral/astral_desktop.py ios/Astral.xcodeproj/project.pbxproj; do
+            test -f "$path"
+          done
+          test -z "$(find . \( -name .git -o -name .github -o -name '.env' -o -name .gitattributes -o -name bugbounty.py -o -name __pycache__ -o -type l \) -print -quit)"
+          git read-tree --empty
+          git add -f -A -- .
+          tree="$(git write-tree)"
+          commit="$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m 'Astral for Windows and iPhone, adapted from codeWithNitish01/OpenUltron at 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f')"
+          git push origin "$commit:refs/heads/astral-edition"
+          echo "Published Astral edition $commit"

@@ -34,6 +34,9 @@ def brand(s):
             return "astral"
         return "Astral"
 
+    s = s.replace("OPENJARVIS_HOME", "ASTRAL_HOME")
+    s = re.sub(r"(?<![A-Za-z0-9])\.openjarvis(?![A-Za-z0-9.])", ".astral", s)
+    s = s.replace("XDG_DATA_HOME/openjarvis", "XDG_DATA_HOME/astral")
     s = s.replace("U·L·T·R·O·N", "A·S·T·R·A·L").replace("Ul-tron", "As-tral")
     return re.sub(r"codeWithNitish01/OpenUltron|(?:Open)?Ultron", part, s, flags=re.I)
 
@@ -95,10 +98,22 @@ def _answer_prompt(req):
     ]
 
 
-def tray_edits():
-    return [
+def desktop(s):
+    return edit(s,
+        (2, 2, 'and optionally listening for "Astral".'),
+        (8, 12, """- The tray uses local Whisper. Each command must begin with Astral.
+  It sends only the resulting command text to the local assistant server."""),
         (41,41, '''from astral.voice_gate import PendingAnswer, short_reply
 from astral import voice_id'''),
+        (59, 59, '    "listening": False,'),
+        (60, 60, '    "private_voice": True,'),
+        (64, 64),
+        (73, 79, r'''# Standalone wake word at the start of an utterance, optionally after a greeting.
+_WAKE_PREFIX = re.compile(
+    r"""^[\s,.:;!?“"‘'—-]*(?:(?:hey|hi|okay|ok)[\s,.:;!?—-]+)?astral(?=$|[\s,.:;!?“”"'’—-])[\s,.:;!?“”"'’—-]*""",
+    re.I,
+)
+_STT_HINTS = "Astral, calendar, reminder, timer, music, weather, focus, volume."'''),
         (411,413, '''        self.q = queue.Queue()
         self.ready = queue.Queue()
         self.confirmation = PendingAnswer()
@@ -117,7 +132,7 @@ from astral import voice_id'''),
                     audio = render(text)
                 except Exception:
                     log.warning("Local neural voice unavailable, using Windows speech", exc_info=True)
-            else:'''),
+            elif os.environ.get("ASTRAL_ONLINE_VOICE") == "1":'''),
         (477,477,'''            self.ready.put((gen, text, audio, ticket))
             self.synthesizing = False'''),
         (485,485,'            gen, text, audio, ticket = self.ready.get()'),
@@ -141,96 +156,6 @@ from astral import voice_id'''),
             full = "I couldn't reach the assistant. Please check the server."
         if gen == self.mouth.gen:
             self.mouth.say(_persona(full), ticket=pending_ticket)'''),
-        (724,724,'''                ticket = mouth.confirmation.peek()
-                frames, quiet, peak = [chunk], 0, level'''),
-        (746,746,'''                answer = ticket if ticket and short_reply(heard) else None
-                if (not echoing and not mouth.speaking and time.time() - mouth.last_spoke > 0.6
-                        and (_WAKE_PREFIX.match(heard) or answer) and voice_id.is_owner(audio)):
-                    if answer and not mouth.confirmation.take(answer):
-                        continue'''),
-        (749,761, "                    self._hear(stream, stt, frames, noise, answer)"),
-        (766,766, '                    "speaking" if mouth.speaking else "follow" if mouth.confirmation.peek() else "idle"'),
-        (769,769, "    def _hear(self, stream, stt, frames, noise, ticket=None) -> None:"),
-        (797,797,'            initial_prompt=None if ticket else _STT_HINTS,'),
-        (801,807,'''        if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
-            return
-        if ticket:
-            text = short_reply(text)
-        else:
-            prefix = _WAKE_PREFIX.match(text)
-            if not prefix:
-                return
-            text = text[prefix.end():].strip()
-        if not text or _HALLUCINATION.match(text):
-            return'''),
-        (813,813,'        if not ticket and self.app.mouth.echo(text):'),
-        (821,821,'''        threading.Thread(target=self.app.brain.ask, args=(text,), kwargs={"ticket":ticket}, daemon=True).start()'''),
-        (1234,1234,'        "follow": "Astral: say yes or no",'),
-        (1369,1369,'                "Offline voice (George or Windows)",'),
-    ]
-
-
-def panel_edits():
-    return [
-        (538,538,"    const prompt = useRef({ ticket: '', expires: 0 });"),
-        (907,907,"""    prompt.current = { ticket: '', expires: 0 };
-    runIdRef.current++;"""),
-        (926,926,"""      const runId = ++runIdRef.current;
-      const confirmation = spoken && shortAnswer(text, prompt.current.expires, performance.now())
-        ? prompt.current.ticket : undefined;
-      prompt.current = { ticket: '', expires: 0 };
-      let nextTicket = '';"""),
-        (1080,1080,"""              conversation_id: 'voice',
-              confirmation,"""),
-        (1093,1093,"""            if (runId !== runIdRef.current) return;
-            if ('ticket' in ev && String(ev.type) === 'confirmation' && typeof ev.ticket === 'string') {
-              nextTicket = ev.ticket;
-              return;
-            }"""),
-        (1170,1170,"""      if (nextTicket && streamRef.current) {
-        prompt.current = { ticket: nextTicket, expires: performance.now() + 12000 };
-        say({role: 'system', text: 'Say yes or no within 12 seconds.'});
-      }"""),
-        (1241,1241,"""      if (settingsRef.current.autoListen || settingsRef.current.wakeWord) {
-        const answer = shortAnswer(said, prompt.current.expires, performance.now());
-        const command = answer || wakeCommand(said);
-        if (!command) {
-          if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') resume();
-          return;
-        }
-        orbBeat('wakeAt');
-        said = command;
-      }"""),
-        (1286,1286,"""      if (!source || streamRef.current !== source) return;
-      const said = (text || '').trim();
-      if ((settingsRef.current.wakeWord || settingsRef.current.autoListen) &&
-          !wakeCommand(said) && !shortAnswer(said, prompt.current.expires, performance.now())) return resume();"""),
-        (1345,1345,"""    prompt.current = { ticket: '', expires: 0 };
-    void stopRecorder();"""),
-        (1351,1351,"""    if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') go('idle');"""),
-    ]
-
-
-def overlay(s, overrides, *base):
-    replaced = {item[0] for item in overrides}
-    return edit(s, *overrides, *(item for item in base if item[0] not in replaced))
-
-
-
-def desktop(s):
-    return overlay(s, tray_edits(),
-        (2, 2, 'and optionally listening for "Astral".'),
-        (8, 12, """- The tray uses local Whisper. Each command must begin with Astral.
-  It sends only the resulting command text to the local assistant server."""),
-        (59, 59, '    "listening": False,'),
-        (60, 60, '    "private_voice": True,'),
-        (64, 64),
-        (73, 79, r'''# Standalone wake word at the start of an utterance, optionally after a greeting.
-_WAKE_PREFIX = re.compile(
-    r"""^[\s,.:;!?“"‘'—-]*(?:(?:hey|hi|okay|ok)[\s,.:;!?—-]+)?astral(?=$|[\s,.:;!?“”"'’—-])[\s,.:;!?“”"'’—-]*""",
-    re.I,
-)
-_STT_HINTS = "Astral, calendar, reminder, timer, music, weather, focus, volume."'''),
         (657, 657),
         (663, 667, '''        wake = stt = None
         while True:
@@ -252,31 +177,46 @@ _STT_HINTS = "Astral, calendar, reminder, timer, music, weather, focus, volume."
                 return'''),
         (710, 714),
         (719, 723, "            if loud:"),
+        (724,724,'''                ticket = mouth.confirmation.peek()
+                frames, quiet, peak = [chunk], 0, level'''),
         (727, 727, '''                while len(frames) < 20 and quiet < 6:
                     if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
                         return'''),
-        (746, 746, '                if not echoing and _WAKE_PREFIX.match(heard) and voice_id.is_owner(audio):'),
-        (749, 761, "                    self._hear(stream, stt, frames, noise)"),
-        (766, 766, '                    "speaking" if mouth.speaking else "idle"'),
-        (769, 769, "    def _hear(self, stream, stt, frames, noise) -> None:"),
+        (746,746,'''                answer = ticket if ticket and short_reply(heard) else None
+                if (not echoing and not mouth.speaking and time.time() - mouth.last_spoke > 0.6
+                        and (_WAKE_PREFIX.match(heard) or answer) and voice_id.is_owner(audio)):
+                    if answer and not mouth.confirmation.take(answer):
+                        continue'''),
+        (749,761, "                    self._hear(stream, stt, frames, noise, answer)"),
+        (766,766, '                    "speaking" if mouth.speaking else "follow" if mouth.confirmation.peek() else "idle"'),
+        (769,769, "    def _hear(self, stream, stt, frames, noise, ticket=None) -> None:"),
         (773, 773, '''        while time.time() - start < 20:
             if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
                 return'''),
-        (784, 786), (790, 791),
-        (801, 807, '''        if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
+        (784, 786),
+        (790, 791),
+        (797,797,'            initial_prompt=None if ticket else _STT_HINTS,'),
+        (801,807,'''        if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
             return
-        prefix = _WAKE_PREFIX.match(text)
-        if not prefix:
-            return
-        text = text[prefix.end():].strip()
+        if ticket:
+            text = short_reply(text)
+        else:
+            prefix = _WAKE_PREFIX.match(text)
+            if not prefix:
+                return
+            text = text[prefix.end():].strip()
         if not text or _HALLUCINATION.match(text):
             return'''),
+        (813,813,'        if not ticket and self.app.mouth.echo(text):'),
         (820, 820, '''        if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
             return'''),
+        (821,821,'''        threading.Thread(target=self.app.brain.ask, args=(text,), kwargs={"ticket":ticket}, daemon=True).start()'''),
+        (1234,1234,'        "follow": "Astral: say yes or no",'),
         (1330, 1331, '''            if key == "listening":
                 self.ears.restart.set()
                 if not self.s[key]:
                     self.mouth.stop()'''),
+        (1369,1369,'                "Use the offline voice pack",'),
         (1516, 1517, '''            _WAKE_PREFIX.match(" Hey Astral")
             and _WAKE_PREFIX.match("Astral.")
             and not _WAKE_PREFIX.match("Astrally")'''),
@@ -284,20 +224,42 @@ _STT_HINTS = "Astral, calendar, reminder, timer, music, weather, focus, volume."
 
 
 def hud(s):
-    result = overlay(s, panel_edits(),
+    result = edit(s,
         (89, 90, """  ears: 'whisper',
   lang: 'en-US',"""),
         (100, 100, '  wakeWord: true,'),
         (114, 114),
         (142, 142, """    if (saved.autoListen) Object.assign(saved, { wakeWord: true, ears: 'whisper' });
     return { ...DEFAULTS, ...saved };"""),
-        (462, 476), (538, 538), (549, 549),
+        (281,282,"  const [support, setSupport] = useState(false);"),
+        (462, 476),
+        (538,538,"    const prompt = useRef({ ticket: '', expires: 0 });"),
+        (549, 549),
         (688, 688, '   * mix of the microphone and speaker slips'),
         (781, 781, """        if ((!settingsRef.current.wakeWord || wakeCommand(live)) &&
             (STOP_WORDS.test(live) || isBargeIn(live, spokenRef.current))) bargeRef.current();"""),
-        (1170, 1170), (1172, 1172),
-        (1241, 1241, """      if (settingsRef.current.autoListen || settingsRef.current.wakeWord) {
-        const command = wakeCommand(said);
+        (907,907,"""    prompt.current = { ticket: '', expires: 0 };
+    runIdRef.current++;"""),
+        (926,926,"""      const runId = ++runIdRef.current;
+      const confirmation = spoken && shortAnswer(text, prompt.current.expires, performance.now())
+        ? prompt.current.ticket : undefined;
+      prompt.current = { ticket: '', expires: 0 };
+      let nextTicket = '';"""),
+        (1080,1080,"""              conversation_id: 'voice',
+              confirmation,"""),
+        (1093,1093,"""            if (runId !== runIdRef.current) return;
+            if ('ticket' in ev && String(ev.type) === 'confirmation' && typeof ev.ticket === 'string') {
+              nextTicket = ev.ticket;
+              return;
+            }"""),
+        (1170,1170,"""      if (nextTicket && streamRef.current) {
+        prompt.current = { ticket: nextTicket, expires: performance.now() + 12000 };
+        say({role: 'system', text: 'Say yes or no within 12 seconds.'});
+      }"""),
+        (1172, 1172),
+        (1241,1241,"""      if (settingsRef.current.autoListen || settingsRef.current.wakeWord) {
+        const answer = shortAnswer(said, prompt.current.expires, performance.now());
+        const command = answer || wakeCommand(said);
         if (!command) {
           if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') resume();
           return;
@@ -308,9 +270,13 @@ def hud(s):
         (1258, 1267),
         (1280, 1280, """    const source = streamRef.current;
     const blob = await stopRecorder();"""),
-        (1286, 1286, """      if (!source || streamRef.current !== source) return;
+        (1286,1286,"""      if (!source || streamRef.current !== source) return;
       const said = (text || '').trim();
-      if ((settingsRef.current.wakeWord || settingsRef.current.autoListen) && !wakeCommand(said)) return resume();"""),
+      if ((settingsRef.current.wakeWord || settingsRef.current.autoListen) &&
+          !wakeCommand(said) && !shortAnswer(said, prompt.current.expires, performance.now())) return resume();"""),
+        (1345,1345,"""    prompt.current = { ticket: '', expires: 0 };
+    void stopRecorder();"""),
+        (1351,1351,"""    if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') go('idle');"""),
         (1442, 1442, """    if (next) {
       if (streamRef.current) stopMic();
       settingsRef.current = { ...settingsRef.current, autoListen: true, wakeWord: true, ears: 'whisper' };
@@ -321,11 +287,14 @@ def hud(s):
         (1768, 1768, '''          {!onPhone() && <AstralFullscreen />}
           <button className="jv-icon" onClick={openActions} aria-label="Activity log" title="Everything Astral did">'''),
         (1956, 1985),
+        (2082,2082,"              Buy the original developer, Nitish, a{' '}"),
+        (2117,2117,"              . These contributions go to the upstream developer.{' '}"),
+        (2398,2398,"              Support the original developer, Nitish ♥"),
         (2194, 2194, """              <select value={settings.ears} disabled={settings.autoListen} onChange={(e) => update({ ears: e.target.value as Settings['ears'] })}>"""),
         (2290, 2290, '              Hands-free · start local Whisper with this window'),
         (2293, 2294, '''              <input type="checkbox" checked={settings.wakeWord} disabled={settings.autoListen} onChange={(e) => update({ wakeWord: e.target.checked })} />
               Start each command with “Astral”'''),
-        (2522, 2533)
+        (2522, 2533),
     )
     return """import { AstralFullscreen } from '../components/AstralFullscreen';
 import { wakeCommand, shortAnswer } from '../lib/astralWake';
@@ -337,6 +306,8 @@ def patch(path, s):
         return edit(s, *brain_edits(), (484,489), (527,530), (536,536), (564,567), (1506,1512),
                     (1549,1549,s.splitlines()[1548].replace("bug bounty|","")),
                     (2150,2160), (2478,2525))
+    if path == "src/ultron/launcher.py":
+        return edit(s, (403,403, """    say('[OK] Astral is running. Click the orb or say "Astral, what time is it?" with listening enabled.')"""))
     if path == "src/ultron/ultron_voice.py":
         return edit(s,(81,81,'''    """Use the verified voice pack for English. No online fallback without opt-in."""
     if os.environ.get("ASTRAL_ONLINE_VOICE") != "1":
@@ -377,6 +348,9 @@ export async function copyPcKeys(_address: string, _key: string, _includePaid = 
         return s.replace('name = "OpenJarvis"', 'name = "astral-assistant"').replace("bugbounty,", "")
     if path == "uv.lock":
         return s.replace('"openjarvis"', '"astral-assistant"')
+    if path == "src/ultron/core/paths.py":
+        return s.replace('_XDG_SUBDIR_NAME = "openjarvis"', '_XDG_SUBDIR_NAME = "astral"').replace(
+            'name = "openjarvis"', 'name = "astral-assistant"')
     if path == "src/ultron/__init__.py":
         return s.replace('_pkg_version("openjarvis")', '_pkg_version("astral-assistant")')
     return s
@@ -469,6 +443,9 @@ def check(src, dst):
     assert not (dst / ".github").exists()
     assert (dst / "Start Astral.cmd").is_file()
     assert (dst / "src/astral/launcher.py").is_file()
+    paths = (dst / "src/astral/core/paths.py").read_text()
+    assert '_DEFAULT_DIR_NAME = ".astral"' in paths and 'os.environ.get("ASTRAL_HOME")' in paths
+    assert (dst / "ios/Astral.xcodeproj/project.pbxproj").is_file()
     assert (dst / "configs/astral/prompts/personas/astral.md").is_file()
     assert (dst / "frontend/src/pages/AstralPage.tsx").is_file()
     assert json.loads((dst/"frontend/package.json").read_text())["name"] == "astral-chat"
