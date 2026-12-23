@@ -1,0 +1,82 @@
+name: Build Astral edition
+on:
+  push:
+    branches: [astral-import]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: codeWithNitish01/OpenUltron
+          ref: 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f
+          path: upstream
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.github/
+            !/src/ultron/server/bugbounty.py
+            !/desktop/src-tauri/binaries/ollama-aarch64-apple-darwin
+            !/assets/
+            !/android/
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Apply Astral changes and check local voice gates
+        run: |
+          test "$(git -C upstream rev-parse HEAD)" = 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f
+          python -I tools/build_astral.py upstream output
+          node tools/test-wake.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Astral-source
+          path: output/
+          include-hidden-files: true
+          retention-days: 30
+      - name: Build Astral interface
+        working-directory: output/frontend
+        run: |
+          npx -y npm@11.19.0 ci --no-fund --no-audit --ignore-scripts
+          npm run build
+          npx --no-install vitest run src/lib/handsFree.test.ts src/lib/voiceCheck.test.ts
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check published voice model and British English speech
+        run: |
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          for file in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
+            curl -fsSL --retry 2 -o "$file" "$base/$file"
+            sha256sum "$file"
+          done
+          python -m pip install -q kokoro-onnx==0.6.1
+          python - <<'PY'
+          from kokoro_onnx import Kokoro
+          import numpy as np
+          import soundfile as sf
+          engine = Kokoro('kokoro-v1.0.int8.onnx', 'voices-v1.0.bin')
+          audio, rate = engine.create("Astral online. How can I help?", voice='bm_george', speed=1.0, lang='en-gb')
+          assert np.isfinite(audio).all() and len(audio) > rate and np.max(np.abs(audio)) > 0.01
+          sf.write('Astral-voice.wav',audio,rate)
+          print("Voice OK", rate, len(audio))
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Astral-voice-preview
+          path: Astral-voice.wav
+          retention-days: 30
