@@ -5,3 +5,10 @@ export function wakeCommand(utterance: string): string | null {
   if (!match) return null;
   return utterance.slice(match[0].length).trim() || null;
 }
+
+export function shortAnswer(utterance: string, expires: number, now: number): string | null {
+  if (now >= expires) return null;
+  const match = /^\s*(yes|no|cancel)(?:[, ]+please)?[.!?,\s]*$/i.exec(utterance);
+  if (!match) return null;
+  return match[1].toLowerCase() === 'yes' ? 'yes' : 'no';
+}

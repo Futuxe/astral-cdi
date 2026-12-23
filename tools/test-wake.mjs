@@ -8,3 +8,11 @@ for (const other of ["ultron","altron","my astral","astralize","astrally","heyas
   assert.equal(wakeCommand(other+" play"),null);
 }
 console.log("HUD wake tests passed");
+import {shortAnswer} from "../output/frontend/src/lib/astralWake.ts";
+assert.equal(shortAnswer("yes", 12, 1), "yes");
+assert.equal(shortAnswer("No!", 12, 1), "no");
+assert.equal(shortAnswer("YES, please", 12, 11), "yes");
+assert.equal(shortAnswer("yes", 12, 12), null);
+assert.equal(shortAnswer("yes", 0, 0), null);
+assert.equal(shortAnswer("yes and open music", 12, 8), null);
+console.log("HUD confirmation tests passed");

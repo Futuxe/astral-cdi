@@ -38,6 +38,7 @@ jobs:
           test "$(git -C upstream rev-parse HEAD)" = 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f
           python -I tools/build_astral.py upstream output
           node tools/test-wake.mjs
+          python -I tools/check_prompts.py output
       - uses: actions/upload-artifact@v6
         with:
           name: Astral-source
@@ -51,32 +52,46 @@ jobs:
           npm run build
           npx --no-install vitest run src/lib/handsFree.test.ts src/lib/voiceCheck.test.ts
   voice:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    runs-on: windows-latest
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Check published voice model and British English speech
+      - name: Download and speak with the Windows setup code
         run: |
-          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
-          for file in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
-            curl -fsSL --retry 2 -o "$file" "$base/$file"
-            sha256sum "$file"
-          done
-          python -m pip install -q kokoro-onnx==0.6.1
-          python - <<'PY'
-          from kokoro_onnx import Kokoro
-          import numpy as np
-          import soundfile as sf
-          engine = Kokoro('kokoro-v1.0.int8.onnx', 'voices-v1.0.bin')
-          audio, rate = engine.create("Astral online. How can I help?", voice='bm_george', speed=1.0, lang='en-gb')
-          assert np.isfinite(audio).all() and len(audio) > rate and np.max(np.abs(audio)) > 0.01
-          sf.write('Astral-voice.wav',audio,rate)
-          print("Voice OK", rate, len(audio))
-          PY
+          python -m pip install -q kokoro-onnx==0.6.1 soundfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I tools/edition/local_voice.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item "$HOME/.astral/voices/george/Astral-voice.wav" .
       - uses: actions/upload-artifact@v6
         with:
           name: Astral-voice-preview
           path: Astral-voice.wav
           retention-days: 30
+  windows:
+    needs: source
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Astral-source
+          path: output
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Validate Windows setup in a clean environment
+        working-directory: output
+        run: |
+          uv sync --python 3.12 --extra desktop --extra voice --extra astral-desktop --extra browser
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv pip install --python .venv\Scripts\python.exe kokoro-onnx==0.6.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe -c "from astral import launcher, astral_desktop, local_voice; from astral.server import astral_brain; from kokoro_onnx import Kokoro; print('Windows imports passed')"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe -m astral.launcher --help

@@ -35,7 +35,7 @@ def brand(s):
         return "Astral"
 
     s = s.replace("U·L·T·R·O·N", "A·S·T·R·A·L").replace("Ul-tron", "As-tral")
-    return re.sub(r"codeWithNitish01/OpenUltron|(?:Open ?)?Ultron", part, s, flags=re.I)
+    return re.sub(r"codeWithNitish01/OpenUltron|(?:Open)?Ultron", part, s, flags=re.I)
 
 
 def edit(text, *edits):
@@ -49,8 +49,176 @@ def edit(text, *edits):
     return "".join(lines)
 
 
+def brain_edits():
+    return [
+        (1032,1032, '        "Say yes to send or no to cancel."'),
+        (1976,1976, '''    spoken: bool = False
+    confirmation: str | None = None
+
+
+def _ticket(conv):
+    draft = _DRAFTS.get(conv)
+    return str(draft["ts"]) if draft and _confirm_pending(conv) else None
+
+
+def _answer_prompt(req):
+    # A one-word answer can only act on the exact proposal heard by this client.
+    from astral.voice_gate import short_reply
+    conv = req.conversation_id
+    raw = req.messages[-1].get("content", "") if req.messages else ""
+    if not req.messages or req.messages[-1].get("role") != "user" or not isinstance(raw, str):
+        return "Please repeat your command."
+    answer = short_reply(raw)
+    if not answer or not req.confirmation or req.confirmation != _ticket(conv):
+        return "That confirmation is no longer active."
+    if _unverified_spoken_reply(conv, req.spoken, [{"role": "user", "content": answer}]):
+        return _UNVERIFIED.strip()
+    draft = _DRAFTS.get(conv)
+    if draft is None or str(draft.get("ts")) != req.confirmation:
+        return "That confirmation is no longer active."
+    if _DRAFTS.pop(conv, None) is not draft:
+        return "The action has changed. Please ask again."
+    if answer == "no":
+        return "Cancelled."
+    return _approved(conv, draft, "yes") or "No action taken."'''),
+        (2050,2050, '''    if req.confirmation is not None:
+        return {"text": _answer_prompt(req), "draft_pending": False}
+    if _unverified_spoken_reply(req.conversation_id, req.spoken, req.messages):'''),
+        (2056,2056, '''    return {"text": text, "draft_pending": pending, "confirmation": _ticket(req.conversation_id)}'''),
+        (2072,2072, '''        if req.confirmation is not None:
+            yield _answer_prompt(req)
+            return
+        if _unverified_spoken_reply(req.conversation_id, req.spoken, req.messages):'''),
+        (2106,2106, '''                    yield event_frame(item)
+            if req.events and (ticket := _ticket(req.conversation_id)):
+                yield event_frame({"type":"confirmation", "ticket":ticket})'''),
+    ]
+
+
+def tray_edits():
+    return [
+        (41,41, '''from astral.voice_gate import PendingAnswer, short_reply
+from astral import voice_id'''),
+        (411,413, '''        self.q = queue.Queue()
+        self.ready = queue.Queue()
+        self.confirmation = PendingAnswer()
+        self.synthesizing = False'''),
+        (425,425,'    def say(self, text: str, ticket=None) -> None:'),
+        (428,428,'            self.q.put((self.gen, text, ticket))'),
+        (433,433,'''        self.gen += 1
+        self.confirmation.arm(None)'''),
+        (447,447,'        return self.synthesizing or self.busy or not self.q.empty() or not self.ready.empty()'),
+        (465,465,'            gen, text, ticket = self.q.get()'),
+        (468,469,'''            self.synthesizing = True
+            audio = None
+            if self.s["private_voice"]:
+                try:
+                    from astral.local_voice import render
+                    audio = render(text)
+                except Exception:
+                    log.warning("Local neural voice unavailable, using Windows speech", exc_info=True)
+            else:'''),
+        (477,477,'''            self.ready.put((gen, text, audio, ticket))
+            self.synthesizing = False'''),
+        (485,485,'            gen, text, audio, ticket = self.ready.get()'),
+        (497,497,'''                        self._local(text, gen)
+                    if ticket and gen == self.gen and self.s["listening"]:
+                        self.confirmation.arm(ticket)'''),
+        (541,541,'    def ask(self, text: str, on_text=None, ticket=None) -> str:'),
+        (553,579,'''        pending_ticket = None
+        try:
+            r = httpx.post(
+                f"{API}/v1/astral/reply", timeout=180,
+                json={"conversation_id": "desktop", "messages": messages,
+                      "spoken": True, "confirmation": ticket},
+            )
+            r.raise_for_status()
+            payload = r.json()
+            full = payload["text"]
+            pending_ticket = payload.get("confirmation")
+        except Exception as exc:
+            log.warning("Assistant request failed: %s", exc)
+            full = "I couldn't reach the assistant. Please check the server."
+        if gen == self.mouth.gen:
+            self.mouth.say(_persona(full), ticket=pending_ticket)'''),
+        (724,724,'''                ticket = mouth.confirmation.peek()
+                frames, quiet, peak = [chunk], 0, level'''),
+        (746,746,'''                answer = ticket if ticket and short_reply(heard) else None
+                if (not echoing and not mouth.speaking and time.time() - mouth.last_spoke > 0.6
+                        and (_WAKE_PREFIX.match(heard) or answer) and voice_id.is_owner(audio)):
+                    if answer and not mouth.confirmation.take(answer):
+                        continue'''),
+        (749,761, "                    self._hear(stream, stt, frames, noise, answer)"),
+        (766,766, '                    "speaking" if mouth.speaking else "follow" if mouth.confirmation.peek() else "idle"'),
+        (769,769, "    def _hear(self, stream, stt, frames, noise, ticket=None) -> None:"),
+        (797,797,'            initial_prompt=None if ticket else _STT_HINTS,'),
+        (801,807,'''        if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
+            return
+        if ticket:
+            text = short_reply(text)
+        else:
+            prefix = _WAKE_PREFIX.match(text)
+            if not prefix:
+                return
+            text = text[prefix.end():].strip()
+        if not text or _HALLUCINATION.match(text):
+            return'''),
+        (813,813,'        if not ticket and self.app.mouth.echo(text):'),
+        (821,821,'''        threading.Thread(target=self.app.brain.ask, args=(text,), kwargs={"ticket":ticket}, daemon=True).start()'''),
+        (1234,1234,'        "follow": "Astral: say yes or no",'),
+        (1369,1369,'                "Offline voice (George or Windows)",'),
+    ]
+
+
+def panel_edits():
+    return [
+        (538,538,"    const prompt = useRef({ ticket: '', expires: 0 });"),
+        (907,907,"""    prompt.current = { ticket: '', expires: 0 };
+    runIdRef.current++;"""),
+        (926,926,"""      const runId = ++runIdRef.current;
+      const confirmation = spoken && shortAnswer(text, prompt.current.expires, performance.now())
+        ? prompt.current.ticket : undefined;
+      prompt.current = { ticket: '', expires: 0 };
+      let nextTicket = '';"""),
+        (1080,1080,"""              conversation_id: 'voice',
+              confirmation,"""),
+        (1093,1093,"""            if (runId !== runIdRef.current) return;
+            if ('ticket' in ev && String(ev.type) === 'confirmation' && typeof ev.ticket === 'string') {
+              nextTicket = ev.ticket;
+              return;
+            }"""),
+        (1170,1170,"""      if (nextTicket && streamRef.current) {
+        prompt.current = { ticket: nextTicket, expires: performance.now() + 12000 };
+        say({role: 'system', text: 'Say yes or no within 12 seconds.'});
+      }"""),
+        (1241,1241,"""      if (settingsRef.current.autoListen || settingsRef.current.wakeWord) {
+        const answer = shortAnswer(said, prompt.current.expires, performance.now());
+        const command = answer || wakeCommand(said);
+        if (!command) {
+          if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') resume();
+          return;
+        }
+        orbBeat('wakeAt');
+        said = command;
+      }"""),
+        (1286,1286,"""      if (!source || streamRef.current !== source) return;
+      const said = (text || '').trim();
+      if ((settingsRef.current.wakeWord || settingsRef.current.autoListen) &&
+          !wakeCommand(said) && !shortAnswer(said, prompt.current.expires, performance.now())) return resume();"""),
+        (1345,1345,"""    prompt.current = { ticket: '', expires: 0 };
+    void stopRecorder();"""),
+        (1351,1351,"""    if (phaseRef.current === 'listening' || phaseRef.current === 'thinking') go('idle');"""),
+    ]
+
+
+def overlay(s, overrides, *base):
+    replaced = {item[0] for item in overrides}
+    return edit(s, *overrides, *(item for item in base if item[0] not in replaced))
+
+
+
 def desktop(s):
-    return edit(s,
+    return overlay(s, tray_edits(),
         (2, 2, 'and optionally listening for "Astral".'),
         (8, 12, """- The tray uses local Whisper. Each command must begin with Astral.
   It sends only the resulting command text to the local assistant server."""),
@@ -116,7 +284,7 @@ _STT_HINTS = "Astral, calendar, reminder, timer, music, weather, focus, volume."
 
 
 def hud(s):
-    result = edit(s,
+    result = overlay(s, panel_edits(),
         (89, 90, """  ears: 'whisper',
   lang: 'en-US',"""),
         (100, 100, '  wakeWord: true,'),
@@ -160,15 +328,27 @@ def hud(s):
         (2522, 2533)
     )
     return """import { AstralFullscreen } from '../components/AstralFullscreen';
-import { wakeCommand } from '../lib/astralWake';
+import { wakeCommand, shortAnswer } from '../lib/astralWake';
 """ + result
 
 
 def patch(path, s):
     if path == "src/ultron/server/ultron_brain.py":
-        return edit(s, (484,489), (527,530), (536,536), (564,567), (1506,1512),
+        return edit(s, *brain_edits(), (484,489), (527,530), (536,536), (564,567), (1506,1512),
                     (1549,1549,s.splitlines()[1548].replace("bug bounty|","")),
                     (2150,2160), (2478,2525))
+    if path == "src/ultron/ultron_voice.py":
+        return edit(s,(81,81,'''    """Use the verified voice pack for English. No online fallback without opt-in."""
+    if os.environ.get("ASTRAL_ONLINE_VOICE") != "1":
+        from astral.local_voice import render
+        audio = render(text)
+        if audio is None:
+            raise RuntimeError("Run Setup Astral.cmd to install the offline voice")
+        return audio'''))
+    if path == "scripts/regress.py":
+        return s.replace(', "bugbounty"', '')
+    if path == "tests/server/test_browser_control_isolation.py":
+        return edit(s, (127,202))
     if path == "src/ultron/ultron_desktop.py":
         return desktop(s)
     if path == "frontend/src/pages/UltronPage.tsx":
@@ -217,7 +397,7 @@ def label(path, body):
 
 
 def adapt(path, data):
-    if Path(path).name.lower().startswith(("license", "notice", "copying", "authors", "credits")):
+    if Path(path).name.lower() in {"license", "notice", "copying", "authors", "credits", "license.md", "license.txt"}:
         return data
     if b"\x00" in data or path.endswith((".png",".webp",".gif",".jpg",".woff2",".ico",".ttf",".pdf")):
         return data
@@ -262,12 +442,16 @@ def build(src, dst):
         if renamed != name or new != data:
             touched.append(renamed)
     for name, dest in [("README.md", ""), ("Setup Astral.cmd", ""),
+                       ("voice_gate.py","src/astral"), ("local_voice.py","src/astral"),
                        ("AstralFullscreen.tsx","frontend/src/components"),
                        ("astralWake.ts","frontend/src/lib")]:
         body = (EXTRA / name).read_text()
         if name.endswith(".cmd"):
             body = body.replace("\n","\r\n")
         (dst / dest / name).write_bytes(body.encode())
+    if (EXTRA.parents[1] / "ios").exists():
+        import shutil
+        shutil.copytree(EXTRA.parents[1] / "ios", dst / "ios")
     (dst / "ASTRAL-CHANGES.md").write_text(
         f"# Astral edition\n\nBased on {UPSTREAM} at {REV}. See LICENSE and NOTICE.\n\n"
         "The files listed below have been renamed or modified for Astral. Changes include "
