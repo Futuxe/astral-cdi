@@ -41,6 +41,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Android Keystore vault', () => {
+  it('does not replace a vault it cannot open', async () => {
+    nativeVault.stored = 'unreadable';
+    await hydrateVault();
+    saveLink({ ...loadLink(), nvidia: NV });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(nativeVault.stored).toBe('unreadable');
+    expect(localStorage.getItem('astral.phone')).not.toContain(NV);
+    expect(loadLink().nvidia).toBe(NV);
+  });
+
   it('keeps pairing and AI keys out of localStorage and exposes them in memory', async () => {
     saveLink({ ...loadLink(), address: 'https://my-pc.tail1.ts.net', key: 'pair-secret-123456', nvidia: NV, claude: CL });
     await new Promise((r) => setTimeout(r, 0));
@@ -99,7 +109,7 @@ describe('Android Keystore vault', () => {
     expect(nativeVault.stored).not.toContain(NV);
   });
 
-  it('keeps localStorage entries and falls back to localStorage if Keystore write fails during migration', async () => {
+  it('retains old entries for retry but never persists new plaintext keys if migration fails', async () => {
     nativeVault.failWrite = true;
     localStorage.setItem(
       'astral.phone',
@@ -109,7 +119,7 @@ describe('Android Keystore vault', () => {
 
     await hydrateVault();
 
-    expect(useVault()).toBe(false);
+    expect(useVault()).toBe(true);
     expect(nativeVault.stored).toBe('');
     expect(JSON.parse(localStorage.getItem('astral.phone') || '{}')).toMatchObject({ key: 'legacy-pair', nvidia: NV });
     expect(JSON.parse(localStorage.getItem('astral.phone.pckeys') || '{}')).toEqual({ openrouter: 'or-legacy' });
@@ -117,22 +127,25 @@ describe('Android Keystore vault', () => {
     expect(pcKeys().openrouter).toBe('or-legacy');
     expect(authHeaders()['X-Astral-Phone']).toBe('legacy-pair');
 
-    // Subsequent saves continue using localStorage instead of dropping keys.
+    // Further changes must stay in memory if secure persistence is unavailable.
     saveLink({ ...loadLink(), claude: CL });
     await new Promise((r) => setTimeout(r, 0));
-    expect(JSON.parse(localStorage.getItem('astral.phone') || '{}').claude).toBe(CL);
+    expect(JSON.parse(localStorage.getItem('astral.phone') || '{}').claude).toBeUndefined();
     expect(loadLink().claude).toBe(CL);
   });
 
-  it('falls back to localStorage when a fresh Keystore save fails', async () => {
+  it('keeps new keys in memory if a fresh Keystore save fails', async () => {
     nativeVault.failWrite = true;
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ nvidia: NV })));
 
     saveLink({ ...loadLink(), address: 'https://my-pc.tail1.ts.net', key: 'new-pair-123456', claude: CL });
     await new Promise((r) => setTimeout(r, 0));
 
-    expect(useVault()).toBe(false);
-    expect(JSON.parse(localStorage.getItem('astral.phone') || '{}')).toMatchObject({ key: 'new-pair-123456', claude: CL });
+    expect(useVault()).toBe(true);
+    const saved = localStorage.getItem('astral.phone') || '';
+    expect(saved).not.toContain('new-pair-123456');
+    expect(saved).not.toContain(CL);
+    expect(loadLink().claude).toBe(CL);
     expect(loadLink().key).toBe('new-pair-123456');
 
     expect(localStorage.getItem('astral.phone.pckeys')).toBeNull();

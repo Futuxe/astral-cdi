@@ -36,18 +36,25 @@ export const onPhoneApp = (): boolean =>
   /Android/i.test(navigator.userAgent);
 
 let cache: { linkSecrets: LinkSecrets; pcKeys: VaultPcKeys } = { linkSecrets: {}, pcKeys: {} };
-let keystoreWritable = true;
+let vaultReadFailed = false;
 let secretsTouched = false;
 let pcKeysTouched = false;
 let writeChain: Promise<void> = Promise.resolve();
 
-export const useVault = (): boolean => onPhoneApp() && keystoreWritable;
+export const useVault = onPhoneApp;
+export const VAULT_WARNING = 'astral-vault-warning';
+
+function warnVault() {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function')
+    window.dispatchEvent(new Event(VAULT_WARNING));
+}
 
 function hasAnyValue(o: Record<string, unknown>): boolean {
   return Object.values(o).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));
 }
 
 function persistVault(): Promise<void> {
+  if (vaultReadFailed) return Promise.reject(new Error("Secure storage unavailable"));
   const empty = !hasAnyValue(cache.linkSecrets) && !hasAnyValue(cache.pcKeys);
   const data = empty ? '' : JSON.stringify(cache);
   const next = writeChain
@@ -73,9 +80,13 @@ export async function hydrateVault(): Promise<void> {
   let fromVault: VaultPayload = {};
   try {
     const res = await invoke<{ data?: string }>('plugin:astralbrain|vaultget');
-    fromVault = safeParse<VaultPayload>(res?.data ?? '');
+    fromVault = res?.data ? (JSON.parse(res.data) as VaultPayload) : {};
+    vaultReadFailed = false;
   } catch {
-    fromVault = {};
+    // Do not overwrite a vault we could not open.
+    vaultReadFailed = true;
+    warnVault();
+    return;
   }
 
   let legacyLinkRaw: Record<string, unknown> = {};
@@ -112,8 +123,8 @@ export async function hydrateVault(): Promise<void> {
         if (hasLegacyPcKeys) localStorage.removeItem(PC_KEYS_STORAGE);
       }
     } catch {
-      // Keystore write failed: keep the legacy plain entries in localStorage and fall back to it.
-      keystoreWritable = false;
+      // Leave existing legacy entries untouched for migration on the next launch.
+      warnVault();
     }
   }
 }
@@ -152,8 +163,7 @@ export async function saveLinkSecrets(
     await persistVault();
     if (publicPart && typeof localStorage !== 'undefined') localStorage.setItem(LINK_STORAGE, JSON.stringify(publicPart));
   } catch {
-    keystoreWritable = false;
-    if (fullFallback && typeof localStorage !== 'undefined') localStorage.setItem(LINK_STORAGE, JSON.stringify(fullFallback));
+    warnVault();
   }
 }
 
@@ -184,8 +194,7 @@ export async function writeVaultPcKeys(pc: VaultPcKeys): Promise<void> {
       /* ignore */
     }
   } catch {
-    keystoreWritable = false;
-    if (typeof localStorage !== 'undefined') localStorage.setItem(PC_KEYS_STORAGE, JSON.stringify(pc));
+    warnVault();
   }
 }
 
@@ -199,7 +208,7 @@ export async function clearVaultPcKeys(): Promise<void> {
   try {
     await persistVault();
   } catch {
-    keystoreWritable = false;
+    warnVault();
   } finally {
     try {
       if (typeof localStorage !== 'undefined') localStorage.removeItem(PC_KEYS_STORAGE);
@@ -212,7 +221,7 @@ export async function clearVaultPcKeys(): Promise<void> {
 /** Test helper: clear in-memory vault cache between unit tests. */
 export function resetVaultCache(): void {
   cache = { linkSecrets: {}, pcKeys: {} };
-  keystoreWritable = true;
+  vaultReadFailed = false;
   secretsTouched = false;
   pcKeysTouched = false;
   writeChain = Promise.resolve();

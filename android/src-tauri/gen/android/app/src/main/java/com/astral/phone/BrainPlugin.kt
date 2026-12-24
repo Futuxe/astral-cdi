@@ -367,8 +367,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                     invoke.resolve(out)
                 } catch (e: Exception) {
                     Log.w("Astral", "Vault read", e)
-                    out.put("data", "")
-                    invoke.resolve(out)
+                    invoke.reject("Secure storage unavailable")
                 }
             }
         }
@@ -380,7 +379,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         work.execute {
             synchronized(vaultLock) {
                 try {
-                    if (args.data.isEmpty()) {
+                    val committed = if (args.data.isEmpty()) {
                         vaultPrefs.edit().clear().commit()
                     } else {
                         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -391,6 +390,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                             .putString(VAULT_CT, Base64.encodeToString(ct, Base64.NO_WRAP))
                             .commit()
                     }
+                    check(committed) { "Could not save credentials" }
                     invoke.resolve()
                 } catch (e: Exception) {
                     Log.w("Astral", "Vault write", e)

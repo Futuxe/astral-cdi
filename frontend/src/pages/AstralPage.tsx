@@ -24,7 +24,7 @@ import { UpdateSheet, useUpdate } from '../components/PhoneUpdate';
 import { LinkQr, PhoneScan } from '../components/PhoneLink';
 import { PhoneSetup, type SetupStep } from '../components/PhoneSetup';
 import { answer, cloudNames, forgetPcKeys, gemmaState, pcKeys, routes as phoneRoutes, warmGemma, why } from '../lib/brain';
-import { hydrateVault } from '../lib/vault';
+import { hydrateVault, VAULT_WARNING } from '../lib/vault';
 import { parseCommand, runCommand } from '../lib/commands';
 import { fly, pilotState } from '../lib/pilot';
 import { facts, HANDS_NOTE, memoryCommand, memoryNote } from '../lib/skills';
@@ -375,6 +375,7 @@ export function AstralPage() {
   const [log, setLog] = useState<Line[]>([]);
   // Phone app: 'synced' = the PC answers (its brain, voice, history); else 'standalone'.
   const [link, setLinkState] = useState<'pc' | 'synced' | 'standalone'>(onPhone() ? 'standalone' : 'pc');
+  const [vaultWarning, setVaultWarning] = useState(false);
   const [phoneLink, setPhoneLink] = useState<PhoneLink>(loadLink);
   const [pairing, setPairing] = useState<{ key: string; address: string | null } | null>(null);
   // Sponsorware: a supporter key opens new features a few weeks before everyone gets them.
@@ -401,6 +402,8 @@ export function AstralPage() {
   }, []);
   useEffect(() => {
     let dead = false;
+    const warn = () => setVaultWarning(true);
+    if (onPhone()) window.addEventListener(VAULT_WARNING, warn);
     void hydrateVault().then(() => {
       if (dead) return;
       const hydrated = loadLink();
@@ -415,6 +418,7 @@ export function AstralPage() {
     const id = setInterval(() => void checkLink().then((ok) => setLinkState(ok ? 'synced' : 'standalone')), 15000);
     return () => {
       dead = true;
+      window.removeEventListener(VAULT_WARNING, warn);
       clearInterval(id);
     };
   }, [relink]);
@@ -1740,7 +1744,7 @@ export function AstralPage() {
       {/* Credit on every launch and in every screen recording */}
       <div className="jv-splash" aria-hidden>
         <div className="jv-brand">A·S·T·R·A·L</div>
-        <div className="jv-sub">Open Astral · by Nitish</div>
+        <div className="jv-sub">Astral · Based on OpenUltron by Nitish</div>
         <div className="jv-sub jv-url">{REPO}</div>
       </div>
 
@@ -2161,6 +2165,12 @@ export function AstralPage() {
               </button>
             </p>
           </section>
+        </div>
+      )}
+      {vaultWarning && (
+        <div role="alert" style={{position: 'fixed', bottom: 'max(16px, env(safe-area-inset-bottom))', left: 16, right: 16, zIndex: 10000, background: '#132338', padding: 16, borderRadius: 16, color: '#fff'}}>
+          Secure storage is unavailable. New key changes may be lost after closing Astral. Reopen the app to retry.
+          <button type="button" className="jv-reset jv-go" onClick={() => setVaultWarning(false)}>Dismiss</button>
         </div>
       )}
       {setup && <PhoneSetup step={setup} onStep={setSetup} link={phoneLink} onSave={savePhoneLink} onScan={() => (setVision(false), setScan(true))} onClose={closeSetup} />}
