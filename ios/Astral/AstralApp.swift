@@ -120,42 +120,60 @@ struct Reactor: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0/24, paused: !active || reduceMotion)) { tick in
-            Canvas { ctx, size in
-                let t = active && !reduceMotion ? tick.date.timeIntervalSinceReferenceDate : 0
-                let r = min(size.width, size.height) / 2
-                ctx.translateBy(x: size.width/2, y: size.height/2)
-                for i in 0..<120 {
-                    let major = i % 10 == 0
-                    let a = Double(i) * .pi / 60
-                    let length = major ? 0.066 : 0.022
-                    var p = Path()
-                    p.move(to: CGPoint(x: cos(a)*r*0.97, y: sin(a)*r*0.97))
-                    p.addLine(to: CGPoint(x: cos(a)*r*(0.97-length), y: sin(a)*r*(0.97-length)))
-                    ctx.stroke(p, with: .color(major ? ice : ice.opacity(0.38)), lineWidth: major ? 1.7 : 1)
-                }
-                for band in 0..<24 {
-                    var path = Path()
-                    let z = Double(band)
-                    for i in 0...180 {
-                        let a = Double(i)*Double.pi/90
-                        let breathing = 0.035*sin(3*a + z*0.23 + t*1.6) + 0.045*cos(4*a - z*0.12 - t)
-                        let radius = r * (0.32 + z*0.017 + breathing)
-                        let point = CGPoint(x: cos(a)*radius, y: sin(a)*radius)
-                        if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                    }
-                    ctx.stroke(path, with: .color(ice.opacity(0.27 + 0.26*cos(z*0.52))), lineWidth: 0.95)
-                }
-                for i in 0..<3 {
-                    let start = Double(i)*120 + t*23
-                    var arc = Path()
-                    arc.addArc(center: .zero, radius: r*0.86, startAngle: .degrees(start),
-                               endAngle: .degrees(start+74), clockwise: false)
-                    ctx.stroke(arc, with: .color(ice), lineWidth: 1.6)
-                }
+        let moving = active && !reduceMotion
+        return TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !moving)) { tick in
+            let time = moving ? tick.date.timeIntervalSinceReferenceDate : 0.0
+            Canvas { context, size in
+                draw(&context, size: size, time: time)
             }
-        }.aspectRatio(1, contentMode: .fit).shadow(color: ice.opacity(0.65), radius: 5)
-            .background(RadialGradient(colors: [ice.opacity(0.22), .clear], center: .center, startRadius: 2, endRadius: 140))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .shadow(color: ice.opacity(0.65), radius: 5)
+        .background(RadialGradient(colors: [ice.opacity(0.22), Color.clear],
+                                   center: .center, startRadius: 2, endRadius: 140))
+    }
+
+    private func polar(_ angle: Double, _ radius: Double) -> CGPoint {
+        CGPoint(x: CGFloat(cos(angle) * radius), y: CGFloat(sin(angle) * radius))
+    }
+
+    private func draw(_ ctx: inout GraphicsContext, size: CGSize, time t: Double) {
+        let r = Double(min(size.width, size.height)) / 2.0
+        ctx.translateBy(x: size.width / 2, y: size.height / 2)
+        for i in 0..<120 {
+            let major = i % 10 == 0
+            let angle = Double(i) * Double.pi / 60.0
+            let length = major ? 0.066 : 0.022
+            var tick = Path()
+            tick.move(to: polar(angle, r * 0.97))
+            tick.addLine(to: polar(angle, r * (0.97 - length)))
+            let color: Color = major ? ice : ice.opacity(0.38)
+            let width: CGFloat = major ? 1.7 : 1
+            ctx.stroke(tick, with: .color(color), lineWidth: width)
+        }
+        for band in 0..<24 {
+            var path = Path()
+            let z = Double(band)
+            let base = 0.32 + z * 0.017
+            let shift = z * 0.23 + t * 1.6
+            let offset = z * 0.12 + t
+            for i in 0...180 {
+                let angle = Double(i) * Double.pi / 90.0
+                let first = 0.035 * sin(3.0 * angle + shift)
+                let second = 0.045 * cos(4.0 * angle - offset)
+                let point = polar(angle, r * (base + first + second))
+                if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            let opacity = 0.27 + 0.26 * cos(z * 0.52)
+            ctx.stroke(path, with: .color(ice.opacity(opacity)), lineWidth: 0.95)
+        }
+        for i in 0..<3 {
+            let start = Double(i) * 120.0 + t * 23.0
+            var arc = Path()
+            arc.addArc(center: .zero, radius: CGFloat(r * 0.86), startAngle: .degrees(start),
+                       endAngle: .degrees(start + 74.0), clockwise: false)
+            ctx.stroke(arc, with: .color(ice), lineWidth: 1.6)
+        }
     }
 }
 
