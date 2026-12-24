@@ -7,7 +7,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (c: string, a: Record<string, unknown>) => (native.calls.push([c, a]), native.reply(c, a)),
 }));
 
-import { answer, copyPcKeys, forgetPaidPcKeys, gemmaArgs, keyOwner, pcKeys, routes, sseText, tryKey, warmGemma, why, type Route } from './brain';
+import { answer, forgetPaidPcKeys, gemmaArgs, keyOwner, pcKeys, routes, sseText, tryKey, warmGemma, why, type Route } from './brain';
 import { loadLink } from './phone';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
@@ -59,47 +59,22 @@ it.each([[NV, 'nvidia'], [` ${OR}\n`, 'openrouter'], [GO, 'google'], [`AIza${'d'
   expect(keyOwner(k)).toBe(want),
 );
 
-describe('the PC’s keys', () => {
-  it('are copied with the pairing key, and kept when the PC has none to give', async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ nvidia: NV, openrouter: '' })));
-    vi.stubGlobal('fetch', f);
-    await copyPcKeys('https://pc.tail1.ts.net', 'pair');
-    expect(f).toHaveBeenCalledWith('https://pc.tail1.ts.net/v1/astral/phone/keys', expect.objectContaining({ headers: { 'X-Astral-Phone': 'pair' } }));
-    vi.stubGlobal('fetch', async () => new Response('', { status: 404 })); // an older PC
-    await copyPcKeys('https://pc.tail1.ts.net', 'pair');
-    expect(pcKeys().nvidia).toBe(NV);
+describe('PC pairing boundaries', () => {
+  it('does not expose a function to download PC provider credentials', async () => {
+    const module = await import('./brain');
+    expect(module).not.toHaveProperty('copyPcKeys');
   });
 
-  it('keeps paid keys off the phone unless includePaid is requested, and forgets them when disabled', async () => {
-    const f = vi.fn(async (u: string) =>
-      new Response(
-        JSON.stringify({
-          nvidia: NV,
-          claude: CL,
-          other: { base: 'https://api.deepseek.com/v1', key: 'ds-1', model: 'm' },
-          paid_available: ['claude', 'other'],
-        }),
-      ),
-    );
+  it('keeps phone credentials independent from PC link status', () => {
+    const phone = { ...link, nvidia: NV, paid: '' as const };
+    const f = vi.fn();
     vi.stubGlobal('fetch', f);
-
-    await copyPcKeys('https://pc.tail1.ts.net', 'pair');
-    expect(f).toHaveBeenCalledWith('https://pc.tail1.ts.net/v1/astral/phone/keys', expect.anything());
-    expect(pcKeys().nvidia).toBe(NV);
-    expect(pcKeys().claude).toBeUndefined();
-    expect(pcKeys().other).toBeUndefined();
-    expect(pcKeys().paid_available).toEqual(['claude', 'other']);
-
-    await copyPcKeys('https://pc.tail1.ts.net', 'pair', true);
-    expect(f).toHaveBeenLastCalledWith('https://pc.tail1.ts.net/v1/astral/phone/keys?paid=1', expect.anything());
-    expect(pcKeys().claude).toBe(CL);
-    expect(pcKeys().other?.key).toBe('ds-1');
-
+    expect(names(routes(phone, {}, ask, null, false))).toContain('NVIDIA');
+    expect(pcKeys()).toEqual({});
+    f.mockClear();
     forgetPaidPcKeys();
-    expect(pcKeys().nvidia).toBe(NV);
-    expect(pcKeys().claude).toBeUndefined();
-    expect(pcKeys().other).toBeUndefined();
-    expect(pcKeys().paid_available).toEqual(['claude', 'other']);
+    expect(phone.nvidia).toBe(NV);
+    expect(f).not.toHaveBeenCalled();
   });
 });
 
@@ -199,3 +174,4 @@ it('says what to do when it fails', async () => {
   native.reply = (c) => { if (c.endsWith('|cloud')) throw '429'; }; // busy, but the key is right
   expect(await tryKey(link, 'nvidia', NV)).toBe('');
 });
+

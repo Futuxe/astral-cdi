@@ -42,28 +42,28 @@ describe('Phone security UI', () => {
     });
   });
 
-  it('only shows copied-PC-keys hint when actual keys (not just paid_available) are stored', () => {
+  it('does not advertise a provider-key transfer during pairing', () => {
     const base = { ...loadLink(), nvidia: 'nvapi-' + 'a'.repeat(40) };
     localStorage.setItem('astral.phone.pckeys', JSON.stringify({ paid_available: ['claude'] }));
     const withoutCopied = renderToStaticMarkup(
-      <PhoneLinkSettings link={base} linked={false} onChange={vi.fn()} onSave={vi.fn()} onScan={vi.fn()} onSetup={vi.fn()} onForget={vi.fn()} />,
+      <PhoneLinkSettings link={base} linked={false} onChange={vi.fn()} onSave={vi.fn()} onScan={vi.fn()} onForget={vi.fn()} />,
     );
     expect(withoutCopied).toContain('Without the PC: NVIDIA.');
     expect(withoutCopied).not.toContain('keys copied from your PC');
 
     localStorage.setItem('astral.phone.pckeys', JSON.stringify({ nvidia: 'pc-nv', paid_available: ['claude'] }));
     const withCopied = renderToStaticMarkup(
-      <PhoneLinkSettings link={base} linked={false} onChange={vi.fn()} onSave={vi.fn()} onScan={vi.fn()} onSetup={vi.fn()} onForget={vi.fn()} />,
+      <PhoneLinkSettings link={base} linked={false} onChange={vi.fn()} onSave={vi.fn()} onScan={vi.fn()} onForget={vi.fn()} />,
     );
-    expect(withCopied).toContain('keys copied from your PC');
+    expect(withCopied).not.toContain('keys copied from your PC');
   });
 
-  it('offers uncopied PC paid providers as Key on your PC, off without copying their secret yet', () => {
+  it('never offers to activate a PC billing credential on this device', () => {
     localStorage.setItem('astral.phone.pckeys', JSON.stringify({ paid_available: ['claude'] }));
     const html = renderToStaticMarkup(
       <PhoneSetup link={loadLink()} step="key" onStep={vi.fn()} onSave={vi.fn()} onScan={vi.fn()} onClose={vi.fn()} />,
     );
-    expect(html).toContain('Key on your PC, off');
+    expect(html).not.toContain('Key on your PC, off');
     expect(html).not.toContain('Key from your PC');
   });
 });

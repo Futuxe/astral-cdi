@@ -3,11 +3,9 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Sparkles,
-  Download,
   Terminal,
   Globe,
   Monitor,
-  Apple,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -19,54 +17,8 @@ import {
 } from 'lucide-react';
 import { isTauri, checkHealth } from '../lib/api';
 
-const GITHUB_BASE =
-  'https://github.com/codeWithNitish01/OpenUltron/releases/latest/download';
-
-interface Platform {
-  id: string;
-  label: string;
-  shortLabel: string;
-  file: string;
-  icon: typeof Apple;
-}
-
-const PLATFORMS: Platform[] = [
-  {
-    id: 'mac-arm',
-    label: 'macOS (Apple Silicon)',
-    shortLabel: 'macOS (Apple Silicon)',
-    file: 'Astral_universal.dmg',
-    icon: Apple,
-  },
-  {
-    id: 'mac-intel',
-    label: 'macOS (Intel)',
-    shortLabel: 'macOS (Intel)',
-    file: 'Astral_universal.dmg',
-    icon: Apple,
-  },
-  {
-    id: 'windows',
-    label: 'Windows (64-bit)',
-    shortLabel: 'Windows (64-bit)',
-    file: 'Astral_x64-setup.exe',
-    icon: Monitor,
-  },
-  {
-    id: 'linux-deb',
-    label: 'Linux (DEB)',
-    shortLabel: 'Linux (DEB)',
-    file: 'Astral_amd64.deb',
-    icon: Terminal,
-  },
-  {
-    id: 'linux-rpm',
-    label: 'Linux (RPM)',
-    shortLabel: 'Linux (RPM)',
-    file: 'Astral_x86_64.rpm',
-    icon: Terminal,
-  },
-];
+// No installers yet: the README's steps are the way in (#226).
+const INSTALL_URL = 'https://github.com/Futuxe/astral-cdi/tree/astral-edition#installation';
 
 type DeployContext = 'hosted' | 'desktop' | 'selfhosted';
 
@@ -77,30 +29,6 @@ function detectContext(): DeployContext {
     return 'selfhosted';
   }
   return 'hosted';
-}
-
-function detectPlatform(): string {
-  const ua = navigator.userAgent.toLowerCase();
-  const platform = navigator.platform?.toLowerCase() || '';
-
-  if (platform.includes('mac') || ua.includes('macintosh')) {
-    try {
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        if (ext) {
-          const renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
-          if (renderer && /apple m/i.test(renderer)) return 'mac-arm';
-        }
-      }
-    } catch {}
-    return 'mac-arm';
-  }
-  if (platform.includes('win') || ua.includes('windows')) return 'windows';
-  if (ua.includes('ubuntu') || ua.includes('debian')) return 'linux-deb';
-  if (ua.includes('linux')) return 'linux-deb';
-  return 'mac-arm';
 }
 
 function CodeBlock({ code }: { code: string }) {
@@ -322,10 +250,6 @@ function DesktopView() {
 // Self-hosted view: running on localhost (manual setup)
 // ---------------------------------------------------------------------------
 function SelfHostedView() {
-  const detectedId = useMemo(() => detectPlatform(), []);
-  const primary = PLATFORMS.find((p) => p.id === detectedId) || PLATFORMS[0];
-  const others = PLATFORMS.filter((p) => p.id !== primary.id);
-
   return (
     <>
       {/* Hero */}
@@ -367,37 +291,21 @@ function SelfHostedView() {
             </h2>
           </div>
           <p className="text-xs mb-6" style={{ color: 'var(--color-text-tertiary)' }}>
-            One-click install. Bundles Ollama and the server &mdash; no setup required.
+            No installer yet: clone the repo, install it, then double-click Start Astral.cmd.
           </p>
 
           <a
-            href={`${GITHUB_BASE}/${primary.file}`}
+            href={INSTALL_URL}
+            target="_blank"
+            rel="noreferrer"
             className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-medium transition-opacity cursor-pointer"
             style={{ background: 'var(--color-accent)', color: 'var(--color-on-accent)' }}
             onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
             onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
           >
-            <Download size={18} />
-            Download for {primary.label}
+            How to install
+            <ArrowRight size={18} />
           </a>
-
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <span className="text-[11px]" style={{ color: 'var(--color-text-tertiary)' }}>
-              Or
-            </span>
-            {others.map((p) => (
-              <a
-                key={p.id}
-                href={`${GITHUB_BASE}/${p.file}`}
-                className="text-[11px] underline underline-offset-2 transition-colors"
-                style={{ color: 'var(--color-text-secondary)' }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--color-accent)')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--color-text-secondary)')}
-              >
-                {p.shortLabel}
-              </a>
-            ))}
-          </div>
         </div>
       </div>
 
@@ -407,7 +315,7 @@ function SelfHostedView() {
           <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
             Clone and install (Python 3.10+ required):
           </p>
-          <CodeBlock code={"git clone https://github.com/codeWithNitish01/OpenUltron.git\ncd Astral\nuv sync"} />
+          <CodeBlock code={"git clone --single-branch --branch astral-edition https://github.com/Futuxe/astral-cdi.git Astral\ncd Astral\nuv sync"} />
           <p className="text-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
             Then get started:
           </p>
@@ -418,7 +326,7 @@ function SelfHostedView() {
           <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
             Launch the API server to get the full UI in your browser:
           </p>
-          <CodeBlock code={"git clone https://github.com/codeWithNitish01/OpenUltron.git\ncd Astral\nuv sync --extra desktop\nastral serve --port 8000"} />
+          <CodeBlock code={"git clone --single-branch --branch astral-edition https://github.com/Futuxe/astral-cdi.git Astral\ncd Astral\nuv sync --extra desktop\nastral serve --port 8000"} />
           <p className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
             The chat, dashboard, energy profiling, and cost comparison all run
             locally on your machine.
@@ -429,7 +337,7 @@ function SelfHostedView() {
           <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
             Deploy with Docker Compose for a zero-setup hosted instance:
           </p>
-          <CodeBlock code={"git clone https://github.com/codeWithNitish01/OpenUltron.git\ncd Astral\ndocker compose -f deploy/docker/docker-compose.yml up -d"} />
+          <CodeBlock code={"git clone --single-branch --branch astral-edition https://github.com/Futuxe/astral-cdi.git Astral\ncd Astral\ndocker compose -f deploy/docker/docker-compose.yml up -d"} />
           <p className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
             This starts both the API server and Ollama. The web UI is bundled and
             served automatically at port 8000.

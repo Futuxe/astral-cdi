@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.astral_phone" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- No white flash before Astral draws. -->
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

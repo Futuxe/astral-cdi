@@ -17,6 +17,7 @@ import httpx
 
 from astral.core.paths import get_config_dir
 from astral.core.types import Message
+from astral.first_run import ollama_host
 
 # ---------------------------------------------------------------------------
 # Key / provider detection
@@ -313,7 +314,7 @@ async def _stream_google(
 
 
 def _ollama_host() -> str:
-    return os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+    return ollama_host()
 
 
 def _int_env(name: str, default: int) -> int:

@@ -77,10 +77,6 @@ export const forgetPaidPcKeys = (): void => {
   void writeVaultPcKeys(next);
 };
 
-/** Compatibility for legacy settings. Provider credentials stay on the PC. */
-export async function copyPcKeys(_address: string, _key: string, _includePaid = false): Promise<boolean> {
-  return false;
-}
 
 /** "nvapi-…", "sk-or-…", "AQ.…", "AIza…", "sk-ant-api…", "sk-proj-…": whose key it is, so nobody has to choose. */
 export function keyOwner(key: string): Provider | null {
@@ -259,5 +255,5 @@ export async function warmGemma(link: PhoneLink): Promise<void> {
 }
 export const gemmaGet = (): Promise<void> => invoke('plugin:astralbrain|gemmaget');
 export const gemmaDelete = (): Promise<void> => invoke('plugin:astralbrain|gemmadelete');
-export const openKeyPage = (page: Provider | 'star'): Promise<void> => invoke('plugin:astralbrain|open', { page });
+export const openKeyPage = (page: Provider | 'star' | 'problem' | 'releases' | 'privacy' | 'credits'): Promise<void> => invoke('plugin:astralbrain|open', { page });
 export const pasteKey = async (): Promise<string> => (await invoke<{ text?: string }>('plugin:astralbrain|paste')).text ?? '';

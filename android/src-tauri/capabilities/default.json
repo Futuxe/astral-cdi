@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "The Astral HUD: core APIs and the phone own plugins",
+  "windows": ["main"],
+  "permissions": ["core:default", "astralvoice:default", "astralbrain:default", "astralpilot:default", "astralcommand:default", "astralupdate:default"]
+}
