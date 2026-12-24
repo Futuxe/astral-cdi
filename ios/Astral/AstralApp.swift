@@ -97,6 +97,12 @@ struct Console: View {
         .foregroundStyle(.white)
         .background(RadialGradient(colors: [Color(red: 0.02, green: 0.12, blue: 0.18), night], center: .top, startRadius: 20, endRadius: 550).ignoresSafeArea())
         .sheet(isPresented: $settings) { Preferences(assistant: assistant) }
+        #if targetEnvironment(simulator)
+        .task(id: phase) {
+            guard phase == .active, ProcessInfo.processInfo.environment["ASTRAL_SMOKE"] == "1" else { return }
+            await assistant.testLocalTime()
+        }
+        #endif
         .onChange(of: phase) { _, value in
             if value == .active { assistant.resumeIfReady() }
             else if value == .background || !assistant.authorizing { assistant.stop() }

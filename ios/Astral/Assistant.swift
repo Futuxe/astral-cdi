@@ -19,7 +19,7 @@ final class Assistant: ObservableObject {
     @Published var speak = UserDefaults.standard.object(forKey: "speak") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(speak, forKey: "speak")
-            if !speak { speaker.stopSpeaking(at: .immediate) }
+            if !speak && talking { speaker.stopSpeaking(at: .immediate) }
         }
     }
 
@@ -27,10 +27,11 @@ final class Assistant: ObservableObject {
     private var turns = [Turn]()
     private var session = "ios-" + UUID().uuidString
     private var epoch = UUID()
-    private let speaker = AVSpeechSynthesizer()
-    private let audio = AVAudioEngine()
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private lazy var speaker = AVSpeechSynthesizer()
+    private lazy var audio = AVAudioEngine()
+    private lazy var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
     private var tap = false
+    private var audioActive = false
     private var recognition: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var pause: Task<Void, Never>?
@@ -65,7 +66,7 @@ final class Assistant: ObservableObject {
         authorizing = false
         disarm()
         job?.cancel()
-        speaker.stopSpeaking(at: .immediate)
+        if talking { speaker.stopSpeaking(at: .immediate) }
         busy = false
         talking = false
         endCapture()
@@ -98,14 +99,17 @@ final class Assistant: ObservableObject {
     private func endCapture() {
         epoch = UUID()
         pause?.cancel()
-        audio.stop()
+        if tap { audio.stop() }
         if tap { audio.inputNode.removeTap(onBus: 0); tap = false }
         request?.endAudio()
         recognition?.cancel()
         recognition = nil
         request = nil
         listening = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if audioActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            audioActive = false
+        }
     }
 
     private func restart(delay: Double = 0.3) {
@@ -134,6 +138,7 @@ final class Assistant: ObservableObject {
             let system = AVAudioSession.sharedInstance()
             try system.setCategory(.record, mode: .measurement, options: [])
             try system.setActive(true)
+            audioActive = true
             let input = audio.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError.unavailable }
@@ -208,6 +213,7 @@ final class Assistant: ObservableObject {
                     let audioSession = AVAudioSession.sharedInstance()
                     try? audioSession.setCategory(.playback, mode: .spokenAudio)
                     try? audioSession.setActive(true)
+                    audioActive = true
                     let words = AVSpeechUtterance(string: reply.text)
                     words.voice = AVSpeechSynthesisVoice(language: "en-GB")
                     words.rate = 0.49
@@ -272,4 +278,42 @@ final class Assistant: ObservableObject {
         #endif
         return Reply(text: "I can check the time, date and battery here. Pair with Astral on your PC for other requests.")
     }
+
+    #if targetEnvironment(simulator)
+    // Only the test runner sets this flag. No microphone or PC connection is needed.
+    func testLocalTime() async {
+        let documents = URL.documentsDirectory
+        let start = documents.appendingPathComponent("start-test")
+        let marker = documents.appendingPathComponent("test-time.txt")
+        let status = documents.appendingPathComponent("test-status.txt")
+        func note(_ text: String) {
+            try? text.write(to: status, atomically: true, encoding: .utf8)
+        }
+        note("Ready")
+        for _ in 0..<900 {
+            if Task.isCancelled { return }
+            if FileManager.default.fileExists(atPath: start.path) { break }
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        guard FileManager.default.fileExists(atPath: start.path) else { note("Missing signal"); return }
+        speak = false
+        let before = Date.now.formatted(date: .omitted, time: .shortened)
+        note("Submitting local time request")
+        submit("Astral, what time is it?", spoken: true)
+        for _ in 0..<200 {
+            if Task.isCancelled { return }
+            if !busy { break }
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        let after = Date.now.formatted(date: .omitted, time: .shortened)
+        guard !busy, lastCommand == "what time is it?", [before, after].contains(output) else {
+            note("Unexpected response for test request: \(lastCommand) / \(output)")
+            return
+        }
+        do {
+            try output.write(to: marker, atomically: true, encoding: .utf8)
+            note("Passed")
+        } catch { note(error.localizedDescription) }
+    }
+    #endif
 }
