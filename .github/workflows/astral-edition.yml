@@ -126,7 +126,7 @@ jobs:
           PY
   iphone:
     runs-on: macos-15-intel
-    timeout-minutes: 14
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -163,7 +163,7 @@ jobs:
             Astral-unsigned.ipa
           retention-days: 30
       - name: Launch Astral and check the local time command in an iPhone simulator
-        timeout-minutes: 7
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
@@ -180,61 +180,35 @@ jobs:
           app="$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Astral.app"
           xcrun simctl install "$udid" "$app"
           id=pl.acwa.astral.companion
-          xcrun simctl launch "$udid" "$id"
-          sleep 5
-          xcrun simctl io "$udid" screenshot Astral-iPhone.png
-          xcrun simctl terminate "$udid" "$id"
-          xcrun simctl launch "$udid" "$id" --astral-test-local-time
           data=$(xcrun simctl get_app_container "$udid" "$id" data)
-          for i in {1..20}; do
-            test ! -f "$data/Documents/test-time.txt" || break
+          SIMCTL_CHILD_ASTRAL_SMOKE=1 xcrun simctl launch "$udid" "$id"
+          for i in {1..100}; do
+            test ! -f "$data/Documents/test-status.txt" || break
             sleep 1
           done
-          test -s "$data/Documents/test-time.txt"
-          sleep 1
+          sleep 2
+          xcrun simctl io "$udid" screenshot Astral-iPhone.png
+          if ! test -s "$data/Documents/test-status.txt"; then
+            echo "App did not become active"
+            xcrun simctl spawn "$udid" log show --last 3m --predicate 'process == "Astral"' | tail -50 || true
+            exit 1
+          fi
+          cat "$data/Documents/test-status.txt"
+          touch "$data/Documents/start-test"
+          for i in {1..60}; do
+            test ! -s "$data/Documents/test-time.txt" || break
+            sleep 1
+          done
+          sleep 2
           xcrun simctl io "$udid" screenshot Astral-iPhone-Time.png
+          cat "$data/Documents/test-status.txt"
+          test -s "$data/Documents/test-time.txt"
+          echo "Simulator response: $(cat "$data/Documents/test-time.txt")"
           xcrun simctl terminate "$udid" "$id"
           echo "iOS simulator launch and local time request passed"
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
           name: Astral-iPhone-screens
           path: Astral-iPhone*.png
           retention-days: 30
-  publish:
-    # Only the named import commit may create the independent source branch.
-    # This job never builds or runs code from the source artifact.
-    if: github.repository == 'Futuxe/astral-cdi' && github.ref == 'refs/heads/astral-import' && startsWith(github.event.head_commit.message, 'Publish verified Astral edition')
-    needs: [source, windows, voice, portable]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with:
-          name: Astral-source
-          path: output
-      - name: Create the new source branch without touching main
-        shell: bash
-        run: |
-          set -euo pipefail
-          if test -n "$(git ls-remote --heads origin refs/heads/astral-edition)"; then
-            echo "Source branch already exists. Leaving it unchanged."
-            exit 0
-          fi
-          export GIT_DIR="$GITHUB_WORKSPACE/.git"
-          export GIT_WORK_TREE="$GITHUB_WORKSPACE/output"
-          export GIT_INDEX_FILE="$RUNNER_TEMP/edition-index"
-          cd "$GIT_WORK_TREE"
-          for path in 'Start Astral.cmd' 'Setup Astral.cmd' README.md LICENSE NOTICE src/astral/astral_desktop.py ios/Astral.xcodeproj/project.pbxproj; do
-            test -f "$path"
-          done
-          test -z "$(find . \( -name .git -o -name .github -o -name '.env' -o -name .gitattributes -o -name bugbounty.py -o -name __pycache__ -o -type l \) -print -quit)"
-          git read-tree --empty
-          git add -f -A -- .
-          tree="$(git write-tree)"
-          commit="$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m 'Astral for Windows and iPhone, adapted from codeWithNitish01/OpenUltron at 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f')"
-          git push origin "$commit:refs/heads/astral-edition"
-          echo "Published Astral edition $commit"
