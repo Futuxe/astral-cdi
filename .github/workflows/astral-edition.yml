@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: '51a0903aedb076c947123fa248deb104cd6f2792'
+  SOURCE: 'a336bcce66e171f673fbb32852de5615a0dbe4c3'
 jobs:
   interface:
     runs-on: ubuntu-latest
@@ -23,6 +23,7 @@ jobs:
         working-directory: frontend
         run: |
           npx -y npm@11.19.0 ci --no-fund --no-audit --ignore-scripts
+          node ../scripts/check-wake.mjs
           npm run build
           npx --no-install vitest run
   android:
@@ -61,6 +62,21 @@ jobs:
       - name: Compile Android and verify debug signature
         working-directory: android
         run: |
+          # Maven Central has rate-limited the shared runner. Use Google's mirror on this runner.
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/astral-maven.gradle" <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url = mirror }
+                  gradlePluginPortal()
+              }
+          }
+          allprojects {
+              buildscript.repositories { maven { url = mirror } }
+              repositories { maven { url = mirror } }
+          }
+          GRADLE
           ../frontend/node_modules/.bin/tauri android build --apk --debug --target aarch64
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*debug*.apk' | head -1)
           test -s "$apk"
@@ -76,3 +92,30 @@ jobs:
             SHA256SUMS
           if-no-files-found: error
           retention-days: 30
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Validate Windows setup in a clean environment
+        run: |
+          uv sync --python 3.12 --extra desktop --extra voice --extra astral-desktop --extra browser
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv pip install --python .venv\Scripts\python.exe kokoro-onnx==0.6.1 pytest pytest-asyncio
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe -c "from astral import launcher, astral_desktop, local_voice; from astral.server import astral_brain; from kokoro_onnx import Kokoro; print('Windows imports passed')"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe -m astral.launcher --help
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe scripts/check_voice.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .venv\Scripts\python.exe -IB scripts/check_prompts.py
+      - name: Check desktop controls, Pilot, recognition and server behavior
+        run: |
+          .venv\Scripts\python.exe -m pytest -q tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py
