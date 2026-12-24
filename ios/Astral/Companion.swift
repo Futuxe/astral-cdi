@@ -86,3 +86,15 @@ extension Link {
         return try JSONDecoder().decode(Reply.self, from: data)
     }
 }
+
+extension Link {
+    func snapshot() async throws -> PCSnapshot {
+        let data = try await request("stats")
+        return try JSONDecoder().decode(PCSnapshot.self, from: data)
+    }
+
+    func history() async throws -> [PCHistory.Entry] {
+        let data = try await request("history?limit=30")
+        return try JSONDecoder().decode(PCHistory.self, from: data).entries
+    }
+}

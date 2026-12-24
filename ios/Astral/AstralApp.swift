@@ -1,4 +1,6 @@
 import SwiftUI
+import VisionKit
+import AVFoundation
 
 @main
 struct AstralApp: App {
@@ -189,6 +191,7 @@ struct Preferences: View {
     @State private var address = ""
     @State private var key = ""
     @State private var detail = ""
+    @State private var scanning = false
     @State private var connecting = false
     @State private var pairing: Task<Void,Never>?
 
@@ -201,11 +204,23 @@ struct Preferences: View {
                 }
                 Section("Astral PC") {
                     if let link = assistant.link {
-                        Text(link.address)
+                        Label(link.address, systemImage: "lock.shield")
+                            .font(.footnote).foregroundStyle(ice)
+                        NavigationLink { PCPanel(link: link) } label: {
+                            Label("PC status and activity", systemImage: "gauge.with.dots.needle.67percent")
+                        }
+                        NavigationLink { RecentChat(link: link) } label: {
+                            Label("Recent PC chat", systemImage: "text.bubble")
+                        }
                         Button("Forget this PC", role: .destructive) {
                             do { try assistant.changePC(nil); detail = "" } catch { detail = error.localizedDescription }
                         }
                     } else {
+                        if DataScannerViewController.isSupported {
+                            Button(action: scan) {
+                                Label("Scan PC code", systemImage: "qrcode.viewfinder")
+                            }.disabled(connecting)
+                        }
                         TextField("https://pc.example.ts.net", text: $address)
                             .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         SecureField("Pairing key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -220,7 +235,38 @@ struct Preferences: View {
                 }
             }.navigationTitle("Astral settings")
                 .toolbar { Button("Done") { dismiss() } }
-        }.onDisappear { pairing?.cancel(); key = "" }
+        }
+        .sheet(isPresented: $scanning) {
+            NavigationStack {
+                LinkScanner { link in
+                    scanning = false
+                    guard let link else {
+                        detail = "Scan the pairing code shown in Astral’s PC settings."
+                        return
+                    }
+                    address = link.address
+                    key = link.key
+                    detail = "Check that the address matches your PC before pairing."
+                }
+                .navigationTitle("Scan the PC code").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Cancel") { scanning = false } }
+            }
+        }
+        .onDisappear { pairing?.cancel(); key = "" }
+    }
+
+    func scan() {
+        connecting = true
+        pairing = Task { @MainActor in
+            defer { connecting = false }
+            let allowed = await AVCaptureDevice.requestAccess(for: .video)
+            guard !Task.isCancelled else { return }
+            if allowed && DataScannerViewController.isAvailable {
+                scanning = true
+            } else {
+                detail = "Camera unavailable. Type the address and pairing key shown on your PC."
+            }
+        }
     }
 
     func pair() {
@@ -236,6 +282,149 @@ struct Preferences: View {
             } catch {
                 if !Task.isCancelled { detail = error.localizedDescription }
             }
+        }
+    }
+}
+
+private struct LinkScanner: UIViewControllerRepresentable {
+    let finish: (Link?) -> Void
+
+    @MainActor final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        var complete: ((Link?) -> Void)?
+        init(_ finish: @escaping (Link?) -> Void) { complete = finish }
+
+        func end(_ scanner: DataScannerViewController, _ link: Link?) {
+            guard let callback = complete else { return }
+            complete = nil
+            scanner.stopScanning()
+            callback(link)
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem],
+                         allItems: [RecognizedItem]) {
+            for item in items {
+                if case .barcode(let code) = item, let payload = code.payloadStringValue {
+                    end(scanner, Link(code: payload))
+                    return
+                }
+            }
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController,
+                         becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            end(scanner, nil)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish) }
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
+                                                recognizesMultipleItems: false, isHighlightingEnabled: true)
+        let coordinator = context.coordinator
+        scanner.delegate = coordinator
+        Task { @MainActor in
+            guard coordinator.complete != nil else { return }
+            do { try scanner.startScanning() } catch { coordinator.end(scanner, nil) }
+        }
+        return scanner
+    }
+    func updateUIViewController(_ controller: DataScannerViewController, context: Context) {}
+    static func dismantleUIViewController(_ controller: DataScannerViewController, coordinator: Coordinator) {
+        coordinator.complete = nil
+        controller.stopScanning()
+    }
+}
+
+private struct PCPanel: View {
+    let link: Link
+    @State private var snapshot: PCSnapshot?
+    @State private var problem: String?
+    @State private var refresh = UUID()
+
+    var body: some View {
+        List {
+            if let state = snapshot {
+                Section("System") {
+                    meter("CPU", state.cpu)
+                    if state.ram_total > 0 {
+                        meter("Memory", 100 * state.ram_used / state.ram_total)
+                        Text("\(state.ram_used, specifier: "%.1f") of \(state.ram_total, specifier: "%.1f") GB used")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let gpu = state.gpu { meter(gpu.name, gpu.util) }
+                    if let model = state.model, !model.isEmpty {
+                        LabeledContent("Model", value: model)
+                    }
+                    LabeledContent("Astral uptime", value: Duration.seconds(state.uptime_s).formatted(.time(pattern: .hourMinuteSecond)))
+                }
+                Section("Recent actions") {
+                    if state.actions.isEmpty { Text("No recent actions.") }
+                    ForEach(state.actions.indices, id: \.self) { i in
+                        let action = state.actions[i]
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(action.tool.replacingOccurrences(of: "_", with: " ")).font(.headline)
+                            Text(action.result).font(.subheadline).lineLimit(4)
+                            Text(Date(timeIntervalSince1970: action.ts), style: .relative)
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else if let problem { Text(problem) } else { ProgressView("Checking PC…") }
+        }
+        .navigationTitle("Astral PC")
+        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { refresh = UUID() } }
+        .task(id: refresh) {
+            snapshot = nil
+            problem = nil
+            do {
+                let latest = try await link.snapshot()
+                try Task.checkCancellation()
+                snapshot = latest
+            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+        }
+    }
+
+    func meter(_ name: String, _ value: Double) -> some View {
+        ProgressView(value: min(100, max(0, value)), total: 100) {
+            LabeledContent(name, value: "\(value.formatted(.number.precision(.fractionLength(0))))%")
+        }.tint(ice)
+    }
+}
+
+private struct RecentChat: View {
+    let link: Link
+    @State private var entries: [PCHistory.Entry]?
+    @State private var problem: String?
+    @State private var refresh = UUID()
+
+    var body: some View {
+        List {
+            if let entries {
+                if entries.isEmpty { Text("No chat saved on the PC yet.") }
+                ForEach(entries.reversed()) { entry in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(entry.role == "astral" ? "Astral" : "You")
+                                .foregroundStyle(entry.role == "astral" ? ice : .white)
+                            Spacer()
+                            Text(Date(timeIntervalSince1970: entry.ts).formatted(date: .abbreviated, time: .shortened))
+                                .foregroundStyle(.secondary)
+                        }.font(.caption)
+                        Text(entry.text).textSelection(.enabled)
+                    }.padding(.vertical, 4)
+                }
+            } else if let problem { Text(problem) } else { ProgressView("Loading PC chat…") }
+        }
+        .navigationTitle("Recent PC chat")
+        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { refresh = UUID() } }
+        .task(id: refresh) {
+            entries = nil
+            problem = nil
+            do {
+                let latest = try await link.history()
+                try Task.checkCancellation()
+                entries = latest
+            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
         }
     }
 }

@@ -63,3 +63,43 @@ struct RequestBody: Encodable {
     let spoken: Bool
     let confirmation: String?
 }
+
+extension Link {
+    init?(code: String) {
+        let prefix = "astral-link:"
+        guard code.utf8.count <= 106, code.hasPrefix(prefix) else { return nil }
+        let parts = code.dropFirst(prefix.count).split(separator: "#", omittingEmptySubsequences: false)
+        guard parts.count == 2, !code.contains("/"),
+              !code.contains(where: { $0.isWhitespace }) else { return nil }
+        self.init("https://" + String(parts[0]), String(parts[1]))
+    }
+}
+
+struct PCSnapshot: Decodable {
+    struct GPU: Decodable {
+        let name: String
+        let util: Double
+    }
+    struct Action: Decodable {
+        let ts: Double
+        let tool: String
+        let result: String
+    }
+    let cpu: Double
+    let ram_used: Double
+    let ram_total: Double
+    let model: String?
+    let uptime_s: Int
+    let gpu: GPU?
+    let actions: [Action]
+}
+
+struct PCHistory: Decodable {
+    struct Entry: Decodable, Identifiable {
+        let id: String
+        let role: String
+        let text: String
+        let ts: Double
+    }
+    let entries: [Entry]
+}
