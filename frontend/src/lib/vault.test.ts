@@ -18,7 +18,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 import { authHeaders } from './api';
 import { pcKeys } from './brain';
-import { checkLink, loadLink, saveLink } from './phone';
+import { checkLink, fetchHistory, loadLink, logTurn, saveLink } from './phone';
 import { getPhonePairKey, hydrateVault, resetVaultCache, useVault } from './vault';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
@@ -150,5 +150,46 @@ describe('Android Keystore vault', () => {
 
     expect(localStorage.getItem('astral.phone.pckeys')).toBeNull();
     expect(pcKeys().nvidia).toBeUndefined();
+  });
+});
+
+describe('Paired chat stays with the right PC', () => {
+  const pair = (pc: string) => saveLink({ ...loadLink(), address: 'https://' + pc + '.tail1.ts.net', key: 'pair-1234567890123456', standalone: false });
+
+  it('keeps standalone chat local when pairing a PC', async () => {
+    saveLink({ ...loadLink(), standalone: true });
+    await logTurn('local request', 'local answer');
+    expect((await fetchHistory()).map(e => e.text)).toEqual(['local request', 'local answer']);
+    const requests = vi.fn(async (_url: string) => new Response('{}'));
+    vi.stubGlobal('fetch', requests);
+    pair('desktop');
+    expect(await checkLink()).toBe(true);
+    expect(requests.mock.calls.map(([url]) => url)).toEqual(['https://desktop.tail1.ts.net/v1/astral/phone']);
+  });
+
+  it('does not send an offline exchange to a different PC', async () => {
+    pair('first');
+    await logTurn('offline', 'saved');
+    pair('second');
+    const requests = vi.fn(async (_url: string) => new Response('{}'));
+    vi.stubGlobal('fetch', requests);
+    await checkLink();
+    expect(requests.mock.calls.map(([url]) => url)).toEqual(['https://second.tail1.ts.net/v1/astral/phone']);
+    saveLink({ ...loadLink(), standalone: true });
+    expect((await fetchHistory())[0].text).toBe('offline');
+  });
+
+  it('respects the server limit and sends every queued entry once', async () => {
+    pair('home');
+    const batches: number[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'POST') batches.push(JSON.parse(String(init.body)).entries.length);
+      return new Response('{}');
+    });
+    for (let i = 0; i < 105; i++) await logTurn('hello', 'world');
+    await checkLink();
+    await checkLink();
+    expect(batches).toEqual([200, 10]);
+    expect(localStorage.getItem('astral.phone.pending')).toBeNull();
   });
 });

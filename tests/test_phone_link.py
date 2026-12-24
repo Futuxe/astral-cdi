@@ -73,60 +73,30 @@ def test_history_dedups_by_id(client):
     assert got[0]["from"] == "phone"
 
 
-def test_ai_keys_go_only_to_the_paired_phone(client, tmp_path, monkeypatch):
-    from astral.server import cloud_router
-
-    env = tmp_path / "cloud-keys.env"
-    env.write_text(
-        "NVIDIA_API_KEY=nv-1\nOPENROUTER_API_KEY=or-1\nGEMINI_API_KEY=gem-1\n"
-        "ANTHROPIC_API_KEY=cl-1\n"
-        "TELEGRAM_BOT_TOKEN=tg-secret\nGMAIL_APP_PASSWORD=mail-secret\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(cloud_router, "_CLOUD_ENV_FILE", env)
-    for ai in ("NVIDIA", "OPENROUTER", "GEMINI", "ANTHROPIC", "OPENAI"):
-        monkeypatch.delenv(f"{ai}_API_KEY", raising=False)
-    for name in ("ASTRAL_PROVIDER", "ASTRAL_API_BASE"):
-        monkeypatch.delenv(name, raising=False)
-    url = "/v1/astral/phone/keys"
-
-    assert client.get(url, headers=PHONE).status_code == 403  # not paired
+def test_paired_phone_cannot_export_provider_credentials(client):
     key = client.post("/v1/astral/phone", headers=LOCAL).json()["key"]
-    assert client.get(url, headers=LOCAL).status_code == 403  # a page on this PC
     good = {**PHONE, "x-astral-phone": key}
-    assert client.get(url, headers={**good, "x-astral-phone": "x"}).status_code == 403
-    evil = {**good, "origin": "https://evil.example"}
-    assert client.get(url, headers=evil).status_code == 403
+    assert client.get("/v1/astral/phone", headers=good).json() == {"paired": True}
+    for path in ("/v1/astral/phone/keys", "/v1/astral/phone/keys?paid=1"):
+        assert client.get(path, headers=good).status_code == 404
 
-    r = client.get(url, headers=good)
-    free = {"nvidia": "nv-1", "openrouter": "or-1", "google": "gem-1"}
-    # Paid keys stay off the phone by default until requested with paid=1.
-    assert r.json() == {**free, "paid_available": ["claude"]}
-    assert r.headers["cache-control"] == "no-store"
-    assert "secret" not in r.text
-    assert "cl-1" not in r.text
 
-    r_paid = client.get(f"{url}?paid=1", headers=good)
-    assert r_paid.json() == {
-        **free,
-        "claude": "cl-1",
-        "openai": "",
-        "paid_available": ["claude"],
-    }
+def test_native_iphone_reads_the_board_and_history_until_revoked(client, monkeypatch):
+    from astral.server import astral_brain as brain, self_dev
 
-    # Custom providers need paid=1 too; local-only servers never leave.
-    monkeypatch.setenv("ASTRAL_PROVIDER", "deepseek")
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "ds-1")
-    default_other = client.get(url, headers=good).json()
-    assert "other" not in default_other
-    assert default_other["paid_available"] == ["claude", "other"]
-    other = client.get(f"{url}?paid=1", headers=good).json()["other"]
-    assert other["key"] == "ds-1" and other["base"].startswith("https://")
-    assert other["model"]
-    monkeypatch.setenv("ASTRAL_API_BASE", "http://localhost:1234/v1")
-    local_res = client.get(f"{url}?paid=1", headers=good).json()
-    assert "other" not in local_res
-    assert "other" not in local_res["paid_available"]
-
-    client.delete("/v1/astral/phone", headers=LOCAL)
-    assert client.get(url, headers=good).status_code == 403  # unpaired
+    monkeypatch.setattr(brain, "machine_stats", lambda: {
+        "cpu": 24.2, "ram_used": 3.4, "ram_total": 32, "model": "local", "uptime_s": 190,
+    })
+    monkeypatch.setattr(brain, "recent_actions", lambda limit: [
+        {"ts": 1234567890, "tool": "get_time", "result": "Done"}
+    ])
+    monkeypatch.setattr(self_dev, "board", lambda: {})
+    monkeypatch.setattr(self_dev, "activity", lambda: [])
+    key = client.post("/v1/astral/phone", headers=LOCAL).json()["key"]
+    ios = {"host": "pc.tail1234.ts.net", "X-Astral-Phone": key}
+    status = client.get("/v1/astral/stats", headers=ios)
+    assert status.status_code == 200 and status.json()["actions"][0]["tool"] == "get_time"
+    assert client.get("/v1/astral/history?limit=30", headers=ios).status_code == 200
+    assert client.delete("/v1/astral/phone", headers=LOCAL).status_code == 200
+    assert client.get("/v1/astral/stats", headers=ios).status_code == 403
+    assert client.get("/v1/astral/history?limit=30", headers=ios).status_code == 403

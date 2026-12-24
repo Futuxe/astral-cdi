@@ -390,11 +390,15 @@ export function AstralPage() {
     setSupKey('');
     return true;
   };
+  const linkVersion = useRef(0);
   const relink = useCallback(async () => {
+    const version = ++linkVersion.current;
     const ok = await checkLink();
+    if (version !== linkVersion.current) return;
     if (onPhone()) setLinkState(ok ? 'synced' : 'standalone');
     // Shared chat: show where you left off (on the PC or the phone), and remember it.
     const past = await fetchHistory();
+    if (version !== linkVersion.current) return;
     setLog((l) => (l.length ? l : past.map((e) => ({ role: e.role, text: e.text, meta: e.from === 'phone' ? 'phone' : undefined }))));
     const fresh = Number(localStorage.getItem(FRESH_KEY) || 0); // "new conversation"
     if (!historyRef.current.length)
@@ -1448,6 +1452,16 @@ export function AstralPage() {
     ask(t);
   };
   const savePhoneLink = (l: PhoneLink) => {
+    const old = loadLink();
+    if (l.address !== old.address || l.key !== old.key || l.standalone !== old.standalone) {
+      phoneEarsRef.current = false;
+      interrupt();
+      go('idle');
+      setLog([]);
+      historyRef.current = [];
+      replyRef.current = '';
+      setDraft('');
+    }
     setPhoneLink(l);
     saveLink(l);
     void relink();

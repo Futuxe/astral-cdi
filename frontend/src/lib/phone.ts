@@ -35,7 +35,11 @@ export type PhoneLink = {
 };
 
 const LINK = 'astral.phone';
-const QUEUE = 'astral.phone.queue';
+// Chats started in standalone mode must never enter a newly paired PC’s sync queue.
+const LOCAL = 'astral.phone.queue';
+const QUEUE = 'astral.phone.pending';
+let pairingVersion = 0;
+const queueFor = (link: PhoneLink) => link.address && link.key && !link.standalone ? QUEUE : LOCAL;
 const DEFAULTS: PhoneLink = {
   address: '',
   key: '',
@@ -67,6 +71,19 @@ export function loadLink(): PhoneLink {
 export function saveLink(l: PhoneLink): void {
   const cleanAddress = l.address.trim().replace(/\/+$/, '');
   const full = { ...l, address: cleanAddress };
+  if (onPhone()) {
+    const old = loadLink();
+    const changed = old.address !== cleanAddress || old.key !== full.key;
+    if (changed || old.standalone !== full.standalone) {
+      pairingVersion++;
+      synced = false;
+    }
+    if (changed && localStorage.getItem(QUEUE)) {
+      // Retain unsent messages locally when forgetting or switching PCs.
+      localStorage.setItem(LOCAL, JSON.stringify([...readQueue(LOCAL), ...readQueue(QUEUE)].slice(-400)));
+      localStorage.removeItem(QUEUE);
+    }
+  }
   if (useVault()) {
     const publicPart: Record<string, unknown> = { ...full };
     const secrets: LinkSecrets = {};
@@ -89,6 +106,7 @@ export const hub = (): string => (onPhone() && synced ? loadLink().address : '')
 /** Is the PC reachable right now? Updates hub(). On sync, uploads queued chat. */
 export async function checkLink(): Promise<boolean> {
   if (!onPhone()) return true;
+  const version = pairingVersion;
   const { address, key, standalone } = loadLink();
   const safeAddress = parseTailnetAddress(address);
   let ok = false;
@@ -96,6 +114,7 @@ export async function checkLink(): Promise<boolean> {
     try {
       const r = await fetch(`${safeAddress}/v1/astral/phone`, {
         headers: { 'X-Astral-Phone': key },
+        redirect: 'error',
         signal: AbortSignal.timeout(3000),
       });
       ok = r.ok;
@@ -103,18 +122,20 @@ export async function checkLink(): Promise<boolean> {
       ok = false;
     }
   }
+  if (version !== pairingVersion) return synced;
   const was = synced;
   synced = ok;
   if (ok && !was) await flushQueue();
-  return ok;
+  return synced;
 }
 
 // ------------------------------------------------------------- shared history
 export type HistoryEntry = { id: string; ts: number; role: 'user' | 'astral'; text: string; from?: string };
 
-function readQueue(): HistoryEntry[] {
+function readQueue(key: string): HistoryEntry[] {
   try {
-    return JSON.parse(localStorage.getItem(QUEUE) || '[]');
+    const entries = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(entries) ? entries : [];
   } catch {
     return [];
   }
@@ -124,6 +145,7 @@ async function postHistory(entries: HistoryEntry[], headers: Record<string, stri
   try {
     const r = await fetch(`${hub()}/v1/astral/history`, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ entries }),
     });
@@ -134,8 +156,16 @@ async function postHistory(entries: HistoryEntry[], headers: Record<string, stri
 }
 
 async function flushQueue(): Promise<void> {
-  const q = readQueue();
-  if (q.length && (await postHistory(q, authHeaders()))) localStorage.removeItem(QUEUE);
+  const version = pairingVersion;
+  // The PC accepts up to 200 entries per request. Preserve arrivals during an upload.
+  while (synced && version === pairingVersion) {
+    const batch = readQueue(QUEUE).slice(0, 200);
+    if (!batch.length || !(await postHistory(batch, authHeaders())) || version !== pairingVersion) return;
+    const sent = new Set(batch.map((line) => line.id));
+    const remaining = readQueue(QUEUE).filter((line) => !sent.has(line.id));
+    if (!remaining.length) return localStorage.removeItem(QUEUE);
+    localStorage.setItem(QUEUE, JSON.stringify(remaining));
+  }
 }
 
 /** Store one exchange in the shared history (or queue it until the PC is back). */
@@ -147,14 +177,18 @@ export async function logTurn(user: string, reply: string): Promise<void> {
     { id: id(), ts, role: 'user', text: user, from },
     { id: id(), ts: ts + 0.001, role: 'astral', text: reply, from },
   ];
+  const version = pairingVersion;
   if (isSynced() && (await postHistory(entries, authHeaders()))) return;
-  if (onPhone()) localStorage.setItem(QUEUE, JSON.stringify([...readQueue(), ...entries].slice(-400)));
+  if (onPhone()) {
+    const key = version === pairingVersion ? queueFor(loadLink()) : LOCAL;
+    localStorage.setItem(key, JSON.stringify([...readQueue(key), ...entries].slice(-400)));
+  }
 }
 
 export async function fetchHistory(limit = 30): Promise<HistoryEntry[]> {
-  if (!isSynced()) return readQueue().slice(-limit);
+  if (!isSynced()) return readQueue(queueFor(loadLink())).slice(-limit);
   try {
-    const r = await fetch(`${hub()}/v1/astral/history?limit=${limit}`, { headers: authHeaders() });
+    const r = await fetch(`${hub()}/v1/astral/history?limit=${limit}`, { headers: authHeaders(), redirect: 'error' });
     return r.ok ? ((await r.json()).entries as HistoryEntry[]) : [];
   } catch {
     return [];
