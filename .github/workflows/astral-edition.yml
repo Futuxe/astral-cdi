@@ -125,7 +125,7 @@ jobs:
           print("Companion API and permission checks passed")
           PY
   iphone:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
