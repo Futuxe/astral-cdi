@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { authHeaders } from './api';
-import { copyPcKeys, pcKeys } from './brain';
+import { pcKeys } from './brain';
 import { checkLink, loadLink, saveLink } from './phone';
 import { getPhonePairKey, hydrateVault, resetVaultCache, useVault } from './vault';
 
@@ -79,10 +79,10 @@ describe('Android Keystore vault', () => {
     expect(nativeVault.stored).toContain('or-legacy');
   });
 
-  it('stores copied PC keys in Keystore vault and blocks non-tailnet addresses in checkLink', async () => {
+  it('rejects non-tailnet addresses and checks pairing without requesting PC provider keys', async () => {
     const f = vi.fn(async (url: string) => {
       if (url.endsWith('/v1/astral/phone')) return new Response(JSON.stringify({ paired: true }));
-      if (url.endsWith('/v1/astral/phone/keys')) return new Response(JSON.stringify({ nvidia: NV, paid_available: ['claude'] }));
+
       return new Response('{}');
     });
     vi.stubGlobal('fetch', f);
@@ -93,10 +93,10 @@ describe('Android Keystore vault', () => {
 
     saveLink({ ...loadLink(), address: 'https://my-pc.tail1.ts.net', key: 'pair-1234567890123456', standalone: false });
     expect(await checkLink()).toBe(true);
-    await copyPcKeys('https://my-pc.tail1.ts.net', 'pair-1234567890123456');
+    expect(f.mock.calls.map(([url]) => url)).toEqual(['https://my-pc.tail1.ts.net/v1/astral/phone']);
     expect(localStorage.getItem('astral.phone.pckeys')).toBeNull();
-    expect(pcKeys().nvidia).toBe(NV);
-    expect(nativeVault.stored).toContain(NV);
+    expect(pcKeys().nvidia).toBeUndefined();
+    expect(nativeVault.stored).not.toContain(NV);
   });
 
   it('keeps localStorage entries and falls back to localStorage if Keystore write fails during migration', async () => {
@@ -124,7 +124,7 @@ describe('Android Keystore vault', () => {
     expect(loadLink().claude).toBe(CL);
   });
 
-  it('falls back to localStorage when a fresh Keystore save or PC-key copy fails', async () => {
+  it('falls back to localStorage when a fresh Keystore save fails', async () => {
     nativeVault.failWrite = true;
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ nvidia: NV })));
 
@@ -135,8 +135,7 @@ describe('Android Keystore vault', () => {
     expect(JSON.parse(localStorage.getItem('astral.phone') || '{}')).toMatchObject({ key: 'new-pair-123456', claude: CL });
     expect(loadLink().key).toBe('new-pair-123456');
 
-    await copyPcKeys('https://my-pc.tail1.ts.net', 'new-pair-123456');
-    expect(JSON.parse(localStorage.getItem('astral.phone.pckeys') || '{}')).toEqual({ nvidia: NV });
-    expect(pcKeys().nvidia).toBe(NV);
+    expect(localStorage.getItem('astral.phone.pckeys')).toBeNull();
+    expect(pcKeys().nvidia).toBeUndefined();
   });
 });
