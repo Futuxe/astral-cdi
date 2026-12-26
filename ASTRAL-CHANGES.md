@@ -1,14 +1,83 @@
 # Astral edition
 
-Based on codeWithNitish01/OpenUltron at 0c8f90519aee8a6ea77cd10dbff88c2fad370f8f. See LICENSE and NOTICE.
+Based on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/5fc03910b0e9227c88182d12eec9074bedd9edcf) at 5fc03910b0e9227c88182d12eec9074bedd9edcf. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [Android credits](android/CREDITS.md).
 
-The files listed below have been renamed or modified for Astral. Changes include the application name, namespaces, private profile, commands, desktop voice activation, a fullscreen control and phone pairing. The upstream Windows and frontend launchers have been adapted. The upstream Android app, recon module, provider key export, repository automation, promotional assets and bundled macOS executable are excluded.
+This edition uses its own profile, namespaces, installers, wake word, time-limited spoken confirmations, local Windows voice and fullscreen controls. It includes a separately developed SwiftUI iPhone app and adapts the Android app for Astral pairing and updates. The PC keeps provider credentials. New secrets stay in memory if Android secure storage is unavailable. Android standalone chats are separate from chats queued for a linked PC.
+
+The optional reconnaissance module, provider key export, full-access preset, hosted deployment configuration, upstream automation, promotional assets and bundled macOS executable are excluded. The list includes renamed or adapted files and additions.
 
 ## Adapted files
 
 - `.gitignore`
+- `DEVELOPMENT.md`
 - `Makefile`
+- `README.md`
 - `Start Astral.cmd`
+- `android/.gitignore`
+- `android/CREDITS.md`
+- `android/README.md`
+- `android/src-tauri/.gitignore`
+- `android/src-tauri/Cargo.lock`
+- `android/src-tauri/Cargo.toml`
+- `android/src-tauri/build.rs`
+- `android/src-tauri/capabilities/default.json`
+- `android/src-tauri/gen/android/.editorconfig`
+- `android/src-tauri/gen/android/.gitignore`
+- `android/src-tauri/gen/android/app/.gitignore`
+- `android/src-tauri/gen/android/app/build.gradle.kts`
+- `android/src-tauri/gen/android/app/proguard-rules.pro`
+- `android/src-tauri/gen/android/app/src/main/AndroidManifest.xml`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/BrainPlugin.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/CommandPlugin.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/MainActivity.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/PilotPlugin.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/PilotRules.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/PilotService.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/UpdatePlugin.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/VoicePlugin.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/VoiceRules.kt`
+- `android/src-tauri/gen/android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml`
+- `android/src-tauri/gen/android/app/src/main/res/drawable/ic_launcher_background.xml`
+- `android/src-tauri/gen/android/app/src/main/res/layout/activity_main.xml`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-hdpi/ic_launcher.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-mdpi/ic_launcher.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png`
+- `android/src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png`
+- `android/src-tauri/gen/android/app/src/main/res/values-night/themes.xml`
+- `android/src-tauri/gen/android/app/src/main/res/values/colors.xml`
+- `android/src-tauri/gen/android/app/src/main/res/values/strings.xml`
+- `android/src-tauri/gen/android/app/src/main/res/values/themes.xml`
+- `android/src-tauri/gen/android/app/src/main/res/xml/file_paths.xml`
+- `android/src-tauri/gen/android/app/src/main/res/xml/pilot.xml`
+- `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/CommandAlarmTest.kt`
+- `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/PilotRulesTest.kt`
+- `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/UpdateRulesTest.kt`
+- `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/VoiceRulesTest.kt`
+- `android/src-tauri/gen/android/build.gradle.kts`
+- `android/src-tauri/gen/android/buildSrc/build.gradle.kts`
+- `android/src-tauri/gen/android/buildSrc/src/main/java/com/astral/phone/kotlin/BuildTask.kt`
+- `android/src-tauri/gen/android/buildSrc/src/main/java/com/astral/phone/kotlin/RustPlugin.kt`
+- `android/src-tauri/gen/android/gradle.properties`
+- `android/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar`
+- `android/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties`
+- `android/src-tauri/gen/android/gradlew.bat`
+- `android/src-tauri/gen/android/gradlew`
+- `android/src-tauri/gen/android/settings.gradle`
+- `android/src-tauri/icons/icon.png`
+- `android/src-tauri/src/lib.rs`
+- `android/src-tauri/src/main.rs`
+- `android/src-tauri/tauri.conf.json`
 - `configs/astral/config.toml`
 - `configs/astral/examples/chat-simple.toml`
 - `configs/astral/examples/code-assistant.toml`
@@ -18,12 +87,12 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `configs/astral/examples/morning-digest-minimal.toml`
 - `configs/astral/examples/scheduled-monitor.toml`
 - `configs/astral/examples/spec-search-quickstart.toml`
-- `configs/astral/prompts/personas/neutral.md`
 - `configs/astral/prompts/personas/astral.md`
-- `deploy/docker/Dockerfile`
-- `deploy/docker/Dockerfile.gpu`
+- `configs/astral/prompts/personas/neutral.md`
 - `deploy/docker/Dockerfile.gpu.rocm`
+- `deploy/docker/Dockerfile.gpu`
 - `deploy/docker/Dockerfile.sandbox`
+- `deploy/docker/Dockerfile`
 - `deploy/docker/docker-compose.gpu.nvidia.yml`
 - `deploy/docker/docker-compose.gpu.rocm.yml`
 - `deploy/docker/docker-compose.yml`
@@ -31,8 +100,8 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `deploy/posthog/posthog-hetzner-prep.sh`
 - `deploy/systemd/openjarvis.service`
 - `deploy/windows/README.md`
-- `deploy/windows/install.ps1`
 - `deploy/windows/astral-service.ps1`
+- `deploy/windows/install.ps1`
 - `desktop/src-tauri/src/overlay.html`
 - `docs/architecture/agents.md`
 - `docs/architecture/channels.md`
@@ -119,6 +188,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `docs/user-guide/system-access.md`
 - `docs/user-guide/telemetry.md`
 - `docs/user-guide/tools.md`
+- `examples/astral/spec_search_quickstart.py`
 - `examples/browser_assistant/README.md`
 - `examples/browser_assistant/browser_assistant.py`
 - `examples/code_companion/README.md`
@@ -147,13 +217,21 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `examples/twitter_bot/test_grounding.py`
 - `examples/twitter_bot/test_real_world.py`
 - `examples/twitter_bot/twitter_bot.py`
-- `examples/astral/spec_search_quickstart.py`
 - `frontend/index.html`
 - `frontend/package-lock.json`
 - `frontend/package.json`
 - `frontend/public/sentinel/index.html`
 - `frontend/public/vision-tracker/index.html`
+- `frontend/src-tauri/Cargo.lock`
+- `frontend/src-tauri/Cargo.toml`
+- `frontend/src-tauri/capabilities/default.json`
+- `frontend/src-tauri/src/lib.rs`
+- `frontend/src-tauri/src/overlay.html`
+- `frontend/src-tauri/tauri.conf.json`
 - `frontend/src/App.tsx`
+- `frontend/src/components/AstralTour.test.ts`
+- `frontend/src/components/AstralTour.test.tsx`
+- `frontend/src/components/AstralTour.tsx`
 - `frontend/src/components/Chat/InputArea.tsx`
 - `frontend/src/components/CommandPalette.tsx`
 - `frontend/src/components/Desktop/lib/api.ts`
@@ -163,11 +241,13 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `frontend/src/components/PhoneHud.tsx`
 - `frontend/src/components/PhoneLink.test.tsx`
 - `frontend/src/components/PhoneLink.tsx`
+- `frontend/src/components/PhoneSettings.test.tsx`
+- `frontend/src/components/PhoneSettings.tsx`
 - `frontend/src/components/PhoneSetup.tsx`
+- `frontend/src/components/PhoneUpdate.tsx`
 - `frontend/src/components/PhoneVision.tsx`
 - `frontend/src/components/SetupScreen.tsx`
 - `frontend/src/components/Sidebar/Sidebar.tsx`
-- `frontend/src/components/AstralTour.tsx`
 - `frontend/src/components/VisionMode.tsx`
 - `frontend/src/components/setup/SourceConnectFlow.tsx`
 - `frontend/src/index.css`
@@ -182,9 +262,12 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `frontend/src/lib/echo.ts`
 - `frontend/src/lib/handsFree.test.ts`
 - `frontend/src/lib/handsFree.ts`
+- `frontend/src/lib/language.test.ts`
+- `frontend/src/lib/language.ts`
 - `frontend/src/lib/license.ts`
 - `frontend/src/lib/neuralOrb.ts`
 - `frontend/src/lib/neuralSphere.ts`
+- `frontend/src/lib/oldWebView.test.ts`
 - `frontend/src/lib/orbStates.ts`
 - `frontend/src/lib/phone.test.ts`
 - `frontend/src/lib/phone.ts`
@@ -192,10 +275,14 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `frontend/src/lib/pilot.ts`
 - `frontend/src/lib/qr.test.ts`
 - `frontend/src/lib/qr.ts`
+- `frontend/src/lib/releaseNotes.test.ts`
+- `frontend/src/lib/releaseNotes.ts`
 - `frontend/src/lib/skills.test.ts`
 - `frontend/src/lib/skills.ts`
 - `frontend/src/lib/store.ts`
 - `frontend/src/lib/supportStats.ts`
+- `frontend/src/lib/update.test.ts`
+- `frontend/src/lib/update.ts`
 - `frontend/src/lib/useAgentEvents.test.ts`
 - `frontend/src/lib/useAgentEvents.ts`
 - `frontend/src/lib/vault.test.ts`
@@ -204,17 +291,20 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `frontend/src/lib/voiceCheck.ts`
 - `frontend/src/main.tsx`
 - `frontend/src/pages/AgentsPage.tsx`
+- `frontend/src/pages/AstralPage.tsx`
 - `frontend/src/pages/DataSourcesPage.tsx`
 - `frontend/src/pages/GetStartedPage.tsx`
 - `frontend/src/pages/SettingsPage.tsx`
-- `frontend/src/pages/AstralPage.tsx`
 - `frontend/src/types/connectors.ts`
-- `frontend/src-tauri/Cargo.toml`
-- `frontend/src-tauri/capabilities/default.json`
-- `frontend/src-tauri/src/lib.rs`
-- `frontend/src-tauri/src/overlay.html`
-- `frontend/src-tauri/tauri.conf.json`
 - `frontend/vite.config.ts`
+- `ios/App.xcconfig`
+- `ios/Astral.xcodeproj/project.pbxproj`
+- `ios/Astral/Assistant.swift`
+- `ios/Astral/AstralApp.swift`
+- `ios/Astral/Commands.swift`
+- `ios/Astral/Companion.swift`
+- `ios/README.md`
+- `ios/Tests.swift`
 - `mkdocs.yml`
 - `pyproject.toml`
 - `rust/Cargo.toml`
@@ -361,13 +451,15 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `rust/crates/astral-traces/src/store.rs`
 - `rust/crates/astral-workflow/Cargo.toml`
 - `rust/crates/astral-workflow/src/lib.rs`
+- `scripts/check-wake.mjs`
+- `scripts/check_prompts.py`
 - `scripts/index_docs.py`
+- `scripts/install/astral-uninstall.sh`
+- `scripts/install/astral-wrapper.sh`
 - `scripts/install/bg-orchestrator.sh`
 - `scripts/install/build-extension.sh`
 - `scripts/install/install.sh`
 - `scripts/install/pull-model.sh`
-- `scripts/install/astral-uninstall.sh`
-- `scripts/install/astral-wrapper.sh`
 - `scripts/launch-claude.sh`
 - `scripts/make_widget_orb.py`
 - `scripts/oauth_all.py`
@@ -386,6 +478,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/a2a/tool.py`
 - `src/astral/agents/__init__.py`
 - `src/astral/agents/_stubs.py`
+- `src/astral/agents/astral.py`
 - `src/astral/agents/channel_agent.py`
 - `src/astral/agents/claude_code.py`
 - `src/astral/agents/claude_code_runner/index.mjs`
@@ -419,6 +512,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/agents/hybrid/registry/toolorchestra.toml`
 - `src/astral/agents/hybrid/runner.py`
 - `src/astral/agents/hybrid/scripts/new_experiment.sh`
+- `src/astral/agents/hybrid/skillorchestra.py`
 - `src/astral/agents/hybrid/skillorchestra/README.md`
 - `src/astral/agents/hybrid/skillorchestra/__init__.py`
 - `src/astral/agents/hybrid/skillorchestra/agent.py`
@@ -432,7 +526,6 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/agents/hybrid/skillorchestra/stage_router.py`
 - `src/astral/agents/hybrid/skillorchestra/tools.py`
 - `src/astral/agents/hybrid/skillorchestra/types.py`
-- `src/astral/agents/hybrid/skillorchestra.py`
 - `src/astral/agents/hybrid/toolorchestra.py`
 - `src/astral/agents/loop_guard.py`
 - `src/astral/agents/manager.py`
@@ -457,7 +550,6 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/agents/templates/personal_deep_research.toml`
 - `src/astral/agents/templates/research_monitor.toml`
 - `src/astral/agents/tool_resolver.py`
-- `src/astral/agents/astral.py`
 - `src/astral/analytics/__init__.py`
 - `src/astral/analytics/aggregator.py`
 - `src/astral/analytics/bridge.py`
@@ -465,6 +557,8 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/analytics/events.py`
 - `src/astral/analytics/identity.py`
 - `src/astral/analytics/redaction.py`
+- `src/astral/astral_desktop.py`
+- `src/astral/astral_voice.py`
 - `src/astral/bench/__init__.py`
 - `src/astral/bench/_stats.py`
 - `src/astral/bench/_stubs.py`
@@ -646,6 +740,8 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/evals/backends/__init__.py`
 - `src/astral/evals/backends/_commit_util.py`
 - `src/astral/evals/backends/_endpoint_util.py`
+- `src/astral/evals/backends/astral_agent.py`
+- `src/astral/evals/backends/astral_direct.py`
 - `src/astral/evals/backends/external/__init__.py`
 - `src/astral/evals/backends/external/_runners/__init__.py`
 - `src/astral/evals/backends/external/_runners/hermes_runner.py`
@@ -655,8 +751,6 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/evals/backends/external/openclaw.py`
 - `src/astral/evals/backends/tb_agent.py`
 - `src/astral/evals/backends/terminalbench_native.py`
-- `src/astral/evals/backends/astral_agent.py`
-- `src/astral/evals/backends/astral_direct.py`
 - `src/astral/evals/cli.py`
 - `src/astral/evals/comparison/__init__.py`
 - `src/astral/evals/comparison/make_configs.py`
@@ -1152,6 +1246,8 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/server/app_tracker.py`
 - `src/astral/server/approval_routes.py`
 - `src/astral/server/assistant_tools.py`
+- `src/astral/server/astral_brain.py`
+- `src/astral/server/astral_safety.py`
 - `src/astral/server/auth_middleware.py`
 - `src/astral/server/browser_control.py`
 - `src/astral/server/channel_bridge.py`
@@ -1166,18 +1262,18 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/server/middleware.py`
 - `src/astral/server/model_capabilities.py`
 - `src/astral/server/models.py`
+- `src/astral/server/ocr.ps1`
 - `src/astral/server/pc_control.py`
 - `src/astral/server/pilot_mode.py`
 - `src/astral/server/research_router.py`
 - `src/astral/server/routes.py`
 - `src/astral/server/savings.py`
+- `src/astral/server/screen_text.py`
 - `src/astral/server/self_dev.py`
 - `src/astral/server/sentinel_mode.py`
 - `src/astral/server/session_store.py`
 - `src/astral/server/stream_bridge.py`
 - `src/astral/server/timezone_middleware.py`
-- `src/astral/server/astral_brain.py`
-- `src/astral/server/astral_safety.py`
 - `src/astral/server/upload_router.py`
 - `src/astral/server/vision_mode.py`
 - `src/astral/server/webhook_routes.py`
@@ -1352,8 +1448,6 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `src/astral/traces/analyzer.py`
 - `src/astral/traces/collector.py`
 - `src/astral/traces/store.py`
-- `src/astral/astral_desktop.py`
-- `src/astral/astral_voice.py`
 - `src/astral/voice_id.py`
 - `src/astral/widget_orb/error.webp`
 - `src/astral/widget_orb/hearing.webp`
@@ -1487,6 +1581,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/cli/test_dashboard.py`
 - `tests/cli/test_deep_research_setup.py`
 - `tests/cli/test_digest_cmd.py`
+- `tests/cli/test_doctor_astral.py`
 - `tests/cli/test_doctor_cmd.py`
 - `tests/cli/test_doctor_labels.py`
 - `tests/cli/test_eval_cmd.py`
@@ -1518,6 +1613,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/cli/test_scan_data_boundaries.py`
 - `tests/cli/test_self_update.py`
 - `tests/cli/test_serve_channel_wiring.py`
+- `tests/cli/test_serve_cloud_env.py`
 - `tests/cli/test_serve_model_resolution.py`
 - `tests/cli/test_serve_persona.py`
 - `tests/cli/test_serve_single_build.py`
@@ -1669,6 +1765,9 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/evals/scorers/test_security_scanner.py`
 - `tests/evals/test_agentic_runner.py`
 - `tests/evals/test_ama_bench.py`
+- `tests/evals/test_astral_agent_backend_fields.py`
+- `tests/evals/test_astral_agent_backend_skills.py`
+- `tests/evals/test_astral_direct_backend_fields.py`
 - `tests/evals/test_benchmark_datasets.py`
 - `tests/evals/test_dataset_splits_integration.py`
 - `tests/evals/test_deepplanning.py`
@@ -1692,9 +1791,6 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/evals/test_terminalbench_env.py`
 - `tests/evals/test_terminalbench_native_backend.py`
 - `tests/evals/test_trackers.py`
-- `tests/evals/test_astral_agent_backend_fields.py`
-- `tests/evals/test_astral_agent_backend_skills.py`
-- `tests/evals/test_astral_direct_backend_fields.py`
 - `tests/evals/test_use_case_benchmarks.py`
 - `tests/fixtures/docs/channels.md`
 - `tests/fixtures/docs/engines.md`
@@ -1886,11 +1982,16 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/security/test_tool_confirmation.py`
 - `tests/security/test_webhook_validation.py`
 - `tests/server/conftest.py`
+- `tests/server/test_accessibility.py`
 - `tests/server/test_agent_manager_routes.py`
 - `tests/server/test_agent_model_override.py`
 - `tests/server/test_api_routes.py`
+- `tests/server/test_app_tracker.py`
 - `tests/server/test_approval_routes.py`
+- `tests/server/test_astral_brain_local.py`
+- `tests/server/test_astral_reply_events.py`
 - `tests/server/test_auth_middleware.py`
+- `tests/server/test_brain_provider_errors.py`
 - `tests/server/test_browser_binary.py`
 - `tests/server/test_browser_control_isolation.py`
 - `tests/server/test_channel_bridge.py`
@@ -1913,6 +2014,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/server/test_pending_expiry.py`
 - `tests/server/test_pwa_serving.py`
 - `tests/server/test_recommended_model.py`
+- `tests/server/test_reply_thinking.py`
 - `tests/server/test_research_planner.py`
 - `tests/server/test_routes.py`
 - `tests/server/test_savings.py`
@@ -1924,8 +2026,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/server/test_timezone_middleware.py`
 - `tests/server/test_tool_menu.py`
 - `tests/server/test_tools_endpoint.py`
-- `tests/server/test_astral_brain_local.py`
-- `tests/server/test_astral_reply_events.py`
+- `tests/server/test_weather.py`
 - `tests/server/test_webhook_routes.py`
 - `tests/server/test_websocket.py`
 - `tests/server/test_websocket_auth.py`
@@ -1990,6 +2091,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/telemetry/test_vllm_metrics.py`
 - `tests/telemetry/test_wrapper.py`
 - `tests/templates/test_agent_templates.py`
+- `tests/test_astral_echo.py`
 - `tests/test_brain_providers.py`
 - `tests/test_conftest_lifecycle.py`
 - `tests/test_desktop_enter_confirm.py`
@@ -2000,6 +2102,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/test_desktop_quit.py`
 - `tests/test_desktop_risky_keys.py`
 - `tests/test_desktop_startup.py`
+- `tests/test_desktop_text_scroll_drag.py`
 - `tests/test_desktop_typing_pace.py`
 - `tests/test_desktop_widget_dpi.py`
 - `tests/test_digest_integration.py`
@@ -2018,6 +2121,7 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/test_owner_lock.py`
 - `tests/test_pc_browser_choice.py`
 - `tests/test_pc_open_app.py`
+- `tests/test_pc_temp_cleanup.py`
 - `tests/test_phone_link.py`
 - `tests/test_pilot_esc.py`
 - `tests/test_pilot_mode.py`
@@ -2025,7 +2129,6 @@ The files listed below have been renamed or modified for Astral. Changes include
 - `tests/test_query_orchestrator.py`
 - `tests/test_self_dev.py`
 - `tests/test_self_dev_gate.py`
-- `tests/test_astral_echo.py`
 - `tests/test_vision.py`
 - `tests/test_vision_mode.py`
 - `tests/test_voice_id.py`

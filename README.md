@@ -1,8 +1,18 @@
 # Astral
 
-An independent Windows voice assistant and native iPhone companion. This edition is based on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/0c8f90519aee8a6ea77cd10dbff88c2fad370f8f), which builds on OpenJarvis. The separate [Astral CDI dashboard](https://github.com/Futuxe/astral-cdi/tree/main) has its own Windows executable and settings.
+Astral is a voice assistant for Windows with Android and iPhone apps. It builds directly on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/5fc03910b0e9227c88182d12eec9074bedd9edcf) and OpenJarvis. The source in this branch is the Astral edition. The [original CDI dashboard](https://github.com/Futuxe/astral-cdi/tree/main) still has its own Windows executable and settings.
 
-## Windows 10 and 11
+[Download the Astral edition](https://github.com/Futuxe/astral-cdi/archive/refs/heads/astral-edition.zip) · [Android](android/README.md) · [iPhone](ios/README.md) · [Changes and credits](ASTRAL-CHANGES.md)
+
+| Platform | What you can do |
+| --- | --- |
+| Windows | Ask by voice or text, open apps, read text on screen, use Pilot for desktop tasks, manage reminders, run a local model or connect an AI provider. |
+| Android | Use instant phone commands, the camera, search, local memory and optional Pilot. Choose a separate AI key or a local Gemma download. Link a PC for its tools, voice and shared chat. |
+| iPhone | Ask for the time, date or battery on the phone, use supported Apple on-device models, or ask a paired PC. Scan the pairing code to view the PC’s resource meters, recent activity and chat. |
+
+## Installation
+
+### Windows 10 and 11
 
 1. Extract the whole ZIP to a writable folder with a short path.
 2. Install [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 22.22 or newer. Run `Setup Astral.cmd` once as a standard user. It asks before downloading the Python and frontend dependencies.
@@ -11,9 +21,23 @@ An independent Windows voice assistant and native iPhone companion. This edition
 
 Hands-free mode uses local speech recognition on Windows. The separate browser recognition option can send microphone audio to the browser provider. Commands can reach the AI service you select. Desktop actions can affect files, apps or connected accounts. Review the allowed tools and pending actions before enabling them. Start with Windows is optional.
 
-## iPhone
+### Android
 
-See [iPhone setup](ios/README.md). Local commands work without a PC. To use the PC assistant, run **this edition** on Windows, set up private HTTPS with Tailscale and choose phone pairing in Settings. Enter the PC address and the pairing key only inside your app. Never publish your pairing key. Disconnect a lost phone in the PC settings.
+See the [Android guide](android/README.md) for standalone mode, phone commands, linking and a debug build. Tap the core to start. Under **Voice and language**, enable **Say “Astral” to start** if you want to require the wake word. The app uses your Android speech service. The Android package name is `com.astral.phone`.
+
+### iPhone
+
+Open [the Xcode project](ios/README.md) and sign it with your Apple account. The app listens only while open. It uses iPhone speech and does not have Android’s accessibility controls. A simulator build or an unsigned archive needs the additional steps in the guide before it can run on a physical phone.
+
+## Pair a phone
+
+1. Run this edition on Windows. Set up a private Tailscale HTTPS address for the local Astral API. Use the actual API port shown by your installation. Keep access within your own tailnet.
+2. On the PC, open **Settings → Phone → Pair my phone**. On Android select **Your PC → Linked to my PC → Scan the QR code**. On iPhone open Settings and choose **Scan PC code**. You can also enter the address and pairing key manually.
+3. Check that the address belongs to your PC and confirm the pairing on your phone. To revoke access use **Unpair all phones** on the PC.
+
+## Privacy
+
+The pairing QR code contains a secret. Keep it private. A paired phone can send requests to your PC and access its history. Pairing keeps PC provider credentials on the PC. Add a separate provider key on Android only if you want standalone cloud answers. Windows, browser and Android speech services have different privacy settings. Cloud requests can include your questions, recent messages and any screen or photo content you choose to share. Paid providers can incur charges.
 
 ## Voice pack
 
@@ -21,4 +45,4 @@ See [iPhone setup](ios/README.md). Local commands work without a PC. To use the 
 
 ## Source and notices
 
-See [NOTICE](NOTICE), [LICENSE](LICENSE) and [the list of changes](ASTRAL-CHANGES.md). This edition has a separate `.astral` profile. Existing OpenUltron configurations are left alone. Source build instructions live on the [import branch](https://github.com/Futuxe/astral-cdi/tree/astral-import).
+See [NOTICE](NOTICE), [LICENSE](LICENSE) and [the list of changes](ASTRAL-CHANGES.md). This edition has a separate `.astral` profile. Existing OpenUltron configurations are left alone. Work directly on `astral-edition`. The [verification branch](https://github.com/Futuxe/astral-cdi/tree/astral-import) checks pinned source commits and keeps the original importer for reference. It does not publish or overwrite this branch. See [the development guide](DEVELOPMENT.md) for tests and how to bring in future changes.
