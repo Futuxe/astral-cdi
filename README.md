@@ -4,7 +4,11 @@
 
 Astral runs alongside Explorer as a regular Windows app. The portfolio plays a recording. The local browser preview and desktop app share the same HTML, CSS, JavaScript modules, and Canvas renderer. The Windows host uses WPF on .NET 10 and Microsoft.Web.WebView2 1.0.4402.50, plus System.Speech 10.0.0 for on-device English commands. The dashboard has no package dependencies or build step.
 
-## Try the Windows app
+## Astral voice assistant and phone apps
+
+For the OpenUltron-based assistant, open [Astral edition](https://github.com/Futuxe/astral-cdi/tree/astral-edition) or [download the assistant source](https://github.com/Futuxe/astral-cdi/archive/refs/heads/astral-edition.zip). That edition includes a Windows setup script, spoken replies, the “Astral” wake word and phone pairing. See the [Windows setup](https://github.com/Futuxe/astral-cdi/tree/astral-edition#installation), [iPhone guide](https://github.com/Futuxe/astral-cdi/blob/astral-edition/ios/README.md) and [Android guide](https://github.com/Futuxe/astral-cdi/blob/astral-edition/android/README.md).
+
+## Try the Windows dashboard
 
 [Open the Windows builds](https://github.com/Futuxe/astral-cdi/actions/workflows/windows.yml). Choose a successful run on `main` and download **Astral-Windows-x64** from Artifacts. Extract the entire ZIP and run **Astral.Desktop.exe**. The build includes .NET. The Microsoft Edge WebView2 Runtime is required. The executable is unsigned.
 
