@@ -18,7 +18,6 @@ import json
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 from typing import Any
 
@@ -93,14 +92,6 @@ def _served_port() -> int | None:
         return None
 
 
-def _in_use(port: int) -> bool:
-    try:
-        socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
-        return True
-    except OSError:
-        return False
-
-
 def serve(port: int) -> dict[str, Any]:
     """Point Tailscale at this Astral's port. Another app's address is left alone.
 
@@ -109,14 +100,17 @@ def serve(port: int) -> dict[str, Any]:
     try:
         handlers = _tailscale_handlers()
         now = _local_port(handlers)
-        if now != port:
-            stale = now is not None and (now == _served_port() or not _in_use(now))
-            if handlers and not stale:
-                return {"state": "taken"}
-            said = tailscale("serve", "--bg", str(port), timeout=10)
-            if _local_port(_tailscale_handlers()) != port:
-                url = re.search(r"https://login\.tailscale\.com/[\w./?=&%-]+", said)
-                return {"state": "allow", "url": url[0]} if url else {"state": "manual"}
+        # A manually configured proxy may already point at this port.
+        # Leave it in place on unpair. Never claim an idle third-party route.
+        if now == port:
+            return {"state": "ready"}
+        owned = now is not None and now == _served_port() and list(handlers) == ["/"]
+        if handlers and not owned:
+            return {"state": "taken"}
+        said = tailscale("serve", "--bg", str(port), timeout=10)
+        if _local_port(_tailscale_handlers()) != port:
+            url = re.search(r"https://login\.tailscale\.com/[\w./?=&%-]+", said)
+            return {"state": "allow", "url": url[0]} if url else {"state": "manual"}
         KEY.with_name("phone.port").write_text(str(port), encoding="utf-8")
         return {"state": "ready"}
     except (OSError, ValueError, AttributeError):

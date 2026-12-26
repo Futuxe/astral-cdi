@@ -8,7 +8,7 @@ export type Task = { do: 'learn' | 'replay' | 'unlearn'; name: string } | { do: 
 
 export const lessons = (): Promise<Lesson[]> =>
   invoke<{ lessons: Lesson[] }>('plugin:astralpilot|lessons').then((r) => r.lessons, () => []);
-export const unlearn = (name: string) => invoke('plugin:astralpilot|unlearn', { name }).catch(() => undefined);
+export const unlearn = (name: string) => invoke('plugin:astralpilot|unlearn', { name }).then(() => true, () => false);
 
 const CALL = /^[^\p{L}\p{M}\p{N}]*((hey|ok|okay)\s+)?(astral[\s,.!]+)?((please|can you|could you)\s+)*|([\s,]+(please|astral|sir))*[^\p{L}\p{M}\p{N}]*$/giu;
 const plain = (s: string) => s.replace(CALL, '').trim();
@@ -35,10 +35,11 @@ export function parseTask(said: string, known: string[]): Task | null {
 
 /** Does it; resolves to what Astral says. */
 export async function runTask(task: Task, known: Lesson[], signal: AbortSignal): Promise<string> {
+  if (signal.aborted) return 'Cancelled.';
   if (task.do === 'list')
     return known.length ? `You taught me: ${known.map((l) => l.name).join(', ')}.` : 'Nothing yet. Say “Let me teach you to…” and do it once, I’ll watch.';
   if (task.do === 'unlearn') {
-    await unlearn(task.name);
+    if (!(await unlearn(task.name))) return 'I couldn’t forget that task. Please try again.';
     return `Forgotten: ${task.name}.`;
   }
   const halt = () => void invoke('plugin:astralpilot|halt').catch(() => undefined);

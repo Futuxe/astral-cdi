@@ -11,6 +11,12 @@ Start with a simple command like **set a timer for five minutes**, **battery lev
 - Under **AI and keys**, add your own provider if you need cloud answers. The app asks before enabling a paid service. A local Gemma download takes about 2.5 GB. Leave enough free space and use Wi-Fi. Model downloads and web lookups need internet access.
 - Follow the [phone pairing steps](../README.md#pair-a-phone) to use the PC. When linked, specify **on my phone** for a phone command.
 
+## Routines and taught tasks
+
+A routine strings together built-in commands. Say **When I say movie time, volume 40 and open Netflix**. Later use **Movie time**, **List my routines** or **Delete the movie time routine**. Use a single app launch at the end of a routine.
+
+A taught task is a demonstration you start yourself. With Pilot enabled, say **Let me teach you to open the stopwatch**. Wait for the teaching bar, open the app and demonstrate the steps. Tap **Done** to keep them or **Cancel** to discard them. Say **Run open the stopwatch** to repeat the lesson, **List my tasks** to review it or **Forget how to open the stopwatch** to remove it. Only demonstrate actions and text you are comfortable storing on the phone. Pay attention to confirmation prompts and use **STOP** to interrupt replay.
+
 ## Data and controls
 
 The PC and Android can share chat history. While linked, offline messages are queued for that PC. Chats started in standalone mode stay out of PC sync. Switching PCs moves unsent messages into your local chat. Use the [PC settings](../README.md#pair-a-phone) to revoke access if you lose a phone. Pairing only transfers a link key. Android uses its Keystore for new pairing and provider credentials. If storage is unavailable, the app warns you and new keys stay in memory for the session.

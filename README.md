@@ -1,13 +1,13 @@
 # Astral
 
-Astral is a voice assistant for Windows with Android and iPhone apps. It builds directly on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/5fc03910b0e9227c88182d12eec9074bedd9edcf) and OpenJarvis. The source in this branch is the Astral edition. The [original CDI dashboard](https://github.com/Futuxe/astral-cdi/tree/main) still has its own Windows executable and settings.
+Astral is a voice assistant for Windows with Android and iPhone apps. It builds directly on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/223b9f9d847204fe0cfbde0d1422b995f5d6d9d3) and OpenJarvis. The source in this branch is the Astral edition. The [original CDI dashboard](https://github.com/Futuxe/astral-cdi/tree/main) still has its own Windows executable and settings.
 
 [Download the Astral edition](https://github.com/Futuxe/astral-cdi/archive/refs/heads/astral-edition.zip) · [Android](android/README.md) · [iPhone](ios/README.md) · [Changes and credits](ASTRAL-CHANGES.md)
 
 | Platform | What you can do |
 | --- | --- |
 | Windows | Ask by voice or text, open apps, read text on screen, use Pilot for desktop tasks, manage reminders, run a local model or connect an AI provider. |
-| Android | Use instant phone commands, the camera, search, local memory and optional Pilot. Choose a separate AI key or a local Gemma download. Link a PC for its tools, voice and shared chat. |
+| Android | Use voice routines, taught tasks, instant phone commands, the camera, search, local memory and optional Pilot. Choose a separate AI key or a local Gemma download. Link a PC for its tools, voice and shared chat. |
 | iPhone | Ask for the time, date or battery on the phone, use supported Apple on-device models, or ask a paired PC. Scan the pairing code to view the PC’s resource meters, recent activity and chat. |
 
 ## Installation
@@ -29,11 +29,17 @@ See the [Android guide](android/README.md) for standalone mode, phone commands, 
 
 Open [the Xcode project](ios/README.md) and sign it with your Apple account. The app listens only while open. It uses iPhone speech and does not have Android’s accessibility controls. A simulator build or an unsigned archive needs the additional steps in the guide before it can run on a physical phone.
 
+## Useful shortcuts
+
+- On Windows, run `"Start Astral.cmd" --shortcut` from the extracted folder to create shortcuts for your account. The tray can optionally start a locally installed Ollama. Run `.venv\Scripts\astral.exe doctor` from the assistant directory to check your model configuration.
+- On Android, try **When I say movie time, volume 40 and open Netflix**. Later, say **Movie time**. Use **List my routines** to review them.
+- On iPhone, use **PC status and activity** in Settings to see processor and memory use and recent actions. **Recent PC chat** loads up to 30 entries on request.
+
 ## Pair a phone
 
-1. Run this edition on Windows. Set up a private Tailscale HTTPS address for the local Astral API. Use the actual API port shown by your installation. Keep access within your own tailnet.
+1. Run this edition on Windows. Install Tailscale and sign into your private tailnet on both devices. Pairing can start Tailscale Serve for the local Astral API using the port shown by the dashboard. Review the prompt before enabling it. An address already in use by another app is left alone.
 2. On the PC, open **Settings → Phone → Pair my phone**. On Android select **Your PC → Linked to my PC → Scan the QR code**. On iPhone open Settings and choose **Scan PC code**. You can also enter the address and pairing key manually.
-3. Check that the address belongs to your PC and confirm the pairing on your phone. To revoke access use **Unpair all phones** on the PC.
+3. Check that the address belongs to your PC and confirm the pairing on your phone. To revoke access use **Unpair all phones** on the PC. This also removes a private route created by Astral if it still points only at that service. Manually configured routes stay in place.
 
 ## Privacy
 

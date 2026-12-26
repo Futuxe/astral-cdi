@@ -46,6 +46,6 @@ See [Android build instructions](android/README.md#build-the-arm64-debug-apk) an
 
 ## Updating the upstream base
 
-The current base is [OpenUltron 5fc03910b](https://github.com/codeWithNitish01/OpenUltron/tree/5fc03910b0e9227c88182d12eec9074bedd9edcf). Use [the change manifest](ASTRAL-CHANGES.md) to review future upstream changes against the matching Astral files. Keep the existing Astral profile, confirmation checks, phone permissions, native iPhone project and attribution. In particular, check that the phone can reach the expected endpoints after pairing, that unpairing revokes access and that the PC never serves its AI credentials to a phone.
+The current base is [OpenUltron 223b9f9d8](https://github.com/codeWithNitish01/OpenUltron/tree/223b9f9d847204fe0cfbde0d1422b995f5d6d9d3). Use [the change manifest](ASTRAL-CHANGES.md) to review future upstream changes against the matching Astral files. Keep the existing Astral profile, confirmation checks, phone permissions, native iPhone project and attribution. In particular, check that the phone can reach the expected endpoints after pairing, that unpairing revokes access and that the PC never serves its AI credentials to a phone.
 
 The read-only workflow on `astral-import` takes a pinned commit in `SOURCE`. It runs checks on push to that tooling branch. Point it at a candidate from this repository before updating the source branch. The historical import scripts predate Android support and should not be used to regenerate the app. No CI job publishes to Git or holds a signing identity.

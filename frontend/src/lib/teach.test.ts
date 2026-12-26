@@ -46,3 +46,21 @@ it('hands the task to the phone, and STOP too', async () => {
   native.fail = 'off';
   expect(await runTask({ do: 'replay', name: 'x' }, [], new AbortController().signal)).toContain('switched off');
 });
+
+it('never starts a task after the user interrupts the lookup', async () => {
+  native.calls.length = 0;
+  native.fail = '';
+  const token = new AbortController();
+  token.abort();
+  for (const action of ['learn', 'replay', 'unlearn'] as const) {
+    expect(await runTask({ do: action, name: 'open the clock' }, [], token.signal)).toBe('Cancelled.');
+  }
+  expect(native.calls).toEqual([]);
+});
+
+it('reports when the device could not forget a lesson', async () => {
+  native.fail = 'unavailable';
+  const forgotten = await runTask({ do: 'unlearn', name: 'open the clock' }, [], new AbortController().signal);
+  expect(forgotten).toContain('couldn’t forget');
+  native.fail = '';
+});

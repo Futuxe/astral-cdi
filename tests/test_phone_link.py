@@ -112,7 +112,6 @@ class FakeTailscale:
         self.proxy, self.says, self.ran = proxy, says, []
         monkeypatch.setattr(phone_link, "KEY", tmp_path / "phone.key")
         monkeypatch.setattr(phone_link, "tailscale", self)
-        monkeypatch.setattr(phone_link, "_in_use", lambda port: True)
         monkeypatch.setattr(phone_link, "_is_astral", lambda port: False)
 
     def __call__(self, *args, timeout=5):
@@ -162,8 +161,18 @@ def test_another_apps_address_is_left_alone(monkeypatch, tmp_path):
     phone_link.pair()
     phone_link.unpair()
     assert ts.proxy.endswith(":3000")
-    monkeypatch.setattr(phone_link, "_in_use", lambda port: False)
-    assert phone_link.serve(8000) == {"state": "ready"}  # nothing runs there any more
+    assert phone_link.serve(8000) == {"state": "taken"}
+    assert ts.ran == []  # never replace an unrelated route, even when idle
+
+
+def test_a_manual_proxy_is_never_claimed_or_removed(monkeypatch, tmp_path):
+    ts = FakeTailscale(monkeypatch, tmp_path, proxy="http://127.0.0.1:8000")
+    phone_link.pair()
+    assert phone_link.serve(8000) == {"state": "ready"}
+    assert phone_link._served_port() is None
+    phone_link.unpair()
+    assert ts.ran == []
+    assert ts.proxy == "http://127.0.0.1:8000"
 
 
 def test_tailscale_wants_a_click_or_is_missing(monkeypatch, tmp_path):

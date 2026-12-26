@@ -1,6 +1,6 @@
 # Astral edition
 
-Based on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/5fc03910b0e9227c88182d12eec9074bedd9edcf) at 5fc03910b0e9227c88182d12eec9074bedd9edcf. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [Android credits](android/CREDITS.md).
+Based on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/223b9f9d847204fe0cfbde0d1422b995f5d6d9d3) at 223b9f9d847204fe0cfbde0d1422b995f5d6d9d3. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [Android credits](android/CREDITS.md).
 
 This edition uses its own profile, namespaces, installers, wake word, time-limited spoken confirmations, local Windows voice and fullscreen controls. It includes a separately developed SwiftUI iPhone app and adapts the Android app for Astral pairing and updates. The PC keeps provider credentials. New secrets stay in memory if Android secure storage is unavailable. Android standalone chats are separate from chats queued for a linked PC.
 
@@ -29,6 +29,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `android/src-tauri/gen/android/app/src/main/AndroidManifest.xml`
 - `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/BrainPlugin.kt`
 - `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/CommandPlugin.kt`
+- `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/Lessons.kt`
 - `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/MainActivity.kt`
 - `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/PilotPlugin.kt`
 - `android/src-tauri/gen/android/app/src/main/java/com/astral/phone/PilotRules.kt`
@@ -61,6 +62,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `android/src-tauri/gen/android/app/src/main/res/xml/file_paths.xml`
 - `android/src-tauri/gen/android/app/src/main/res/xml/pilot.xml`
 - `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/CommandAlarmTest.kt`
+- `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/LessonsTest.kt`
 - `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/PilotRulesTest.kt`
 - `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/UpdateRulesTest.kt`
 - `android/src-tauri/gen/android/app/src/test/java/com/astral/phone/VoiceRulesTest.kt`
@@ -235,6 +237,9 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `frontend/src/components/Chat/InputArea.tsx`
 - `frontend/src/components/CommandPalette.tsx`
 - `frontend/src/components/Desktop/lib/api.ts`
+- `frontend/src/components/ErrorBoundary.tsx`
+- `frontend/src/components/ErrorReportPanel.test.tsx`
+- `frontend/src/components/ErrorReportPanel.tsx`
 - `frontend/src/components/InferenceSourceSetup.tsx`
 - `frontend/src/components/Layout.tsx`
 - `frontend/src/components/OptInModal.tsx`
@@ -248,7 +253,11 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `frontend/src/components/PhoneVision.tsx`
 - `frontend/src/components/SetupScreen.tsx`
 - `frontend/src/components/Sidebar/Sidebar.tsx`
+- `frontend/src/components/Tip.test.tsx`
+- `frontend/src/components/Tip.tsx`
 - `frontend/src/components/VisionMode.tsx`
+- `frontend/src/components/lazyPage.test.tsx`
+- `frontend/src/components/lazyPage.tsx`
 - `frontend/src/components/setup/SourceConnectFlow.tsx`
 - `frontend/src/index.css`
 - `frontend/src/lib/api.auth.test.ts`
@@ -260,8 +269,11 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `frontend/src/lib/early.ts`
 - `frontend/src/lib/echo.test.ts`
 - `frontend/src/lib/echo.ts`
+- `frontend/src/lib/errorReport.test.ts`
+- `frontend/src/lib/errorReport.ts`
 - `frontend/src/lib/handsFree.test.ts`
 - `frontend/src/lib/handsFree.ts`
+- `frontend/src/lib/history.test.ts`
 - `frontend/src/lib/language.test.ts`
 - `frontend/src/lib/language.ts`
 - `frontend/src/lib/license.ts`
@@ -275,12 +287,18 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `frontend/src/lib/pilot.ts`
 - `frontend/src/lib/qr.test.ts`
 - `frontend/src/lib/qr.ts`
+- `frontend/src/lib/refusal.test.ts`
+- `frontend/src/lib/refusal.ts`
 - `frontend/src/lib/releaseNotes.test.ts`
 - `frontend/src/lib/releaseNotes.ts`
+- `frontend/src/lib/routines.test.ts`
+- `frontend/src/lib/routines.ts`
 - `frontend/src/lib/skills.test.ts`
 - `frontend/src/lib/skills.ts`
 - `frontend/src/lib/store.ts`
 - `frontend/src/lib/supportStats.ts`
+- `frontend/src/lib/teach.test.ts`
+- `frontend/src/lib/teach.ts`
 - `frontend/src/lib/update.test.ts`
 - `frontend/src/lib/update.ts`
 - `frontend/src/lib/useAgentEvents.test.ts`
@@ -722,6 +740,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `src/astral/engine/_async_loop.py`
 - `src/astral/engine/_base.py`
 - `src/astral/engine/_discovery.py`
+- `src/astral/engine/_http.py`
 - `src/astral/engine/_http_async.py`
 - `src/astral/engine/_openai_compat.py`
 - `src/astral/engine/_stubs.py`
@@ -1627,6 +1646,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/cli/test_vault_cmd.py`
 - `tests/cli/test_version_check.py`
 - `tests/cli/test_workflow_cmd.py`
+- `tests/clock_fakes.py`
 - `tests/conftest.py`
 - `tests/connectors/test_apple_calendar.py`
 - `tests/connectors/test_apple_contacts.py`
@@ -1718,6 +1738,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/engine/test_engine_model_matrix.py`
 - `tests/engine/test_engine_wrappers.py`
 - `tests/engine/test_gemma_cpp.py`
+- `tests/engine/test_http.py`
 - `tests/engine/test_lemonade.py`
 - `tests/engine/test_litellm.py`
 - `tests/engine/test_llamacpp_models.py`
@@ -1989,8 +2010,11 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/server/test_app_tracker.py`
 - `tests/server/test_approval_routes.py`
 - `tests/server/test_astral_brain_local.py`
+- `tests/server/test_astral_double_answer.py`
 - `tests/server/test_astral_reply_events.py`
 - `tests/server/test_auth_middleware.py`
+- `tests/server/test_brain_error_reporting.py`
+- `tests/server/test_brain_mode.py`
 - `tests/server/test_brain_provider_errors.py`
 - `tests/server/test_browser_binary.py`
 - `tests/server/test_browser_control_isolation.py`
@@ -2004,6 +2028,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/server/test_daemon_lifecycle.py`
 - `tests/server/test_deep_research_tools_wiring.py`
 - `tests/server/test_digest_routes.py`
+- `tests/server/test_heard_file_names.py`
 - `tests/server/test_managed_agent_resolved_tools.py`
 - `tests/server/test_managed_agent_streaming.py`
 - `tests/server/test_mcp_tools_cache.py`
@@ -2014,6 +2039,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/server/test_pending_expiry.py`
 - `tests/server/test_pwa_serving.py`
 - `tests/server/test_recommended_model.py`
+- `tests/server/test_redaction.py`
 - `tests/server/test_reply_thinking.py`
 - `tests/server/test_research_planner.py`
 - `tests/server/test_routes.py`
@@ -2094,15 +2120,19 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/test_astral_echo.py`
 - `tests/test_brain_providers.py`
 - `tests/test_conftest_lifecycle.py`
+- `tests/test_desktop_com_threads.py`
 - `tests/test_desktop_enter_confirm.py`
 - `tests/test_desktop_hud_launch.py`
 - `tests/test_desktop_language.py`
+- `tests/test_desktop_linux.py`
+- `tests/test_desktop_ollama_autostart.py`
 - `tests/test_desktop_omniroute.py`
 - `tests/test_desktop_open_skydive_ideas.py`
 - `tests/test_desktop_quit.py`
 - `tests/test_desktop_risky_keys.py`
 - `tests/test_desktop_startup.py`
 - `tests/test_desktop_text_scroll_drag.py`
+- `tests/test_desktop_tray_mode.py`
 - `tests/test_desktop_typing_pace.py`
 - `tests/test_desktop_widget_dpi.py`
 - `tests/test_digest_integration.py`
@@ -2121,8 +2151,10 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/test_owner_lock.py`
 - `tests/test_pc_browser_choice.py`
 - `tests/test_pc_open_app.py`
+- `tests/test_pc_open_app_linux.py`
 - `tests/test_pc_temp_cleanup.py`
 - `tests/test_phone_link.py`
+- `tests/test_pilot_cursor_handles.py`
 - `tests/test_pilot_esc.py`
 - `tests/test_pilot_mode.py`
 - `tests/test_pilot_slow_ai.py`

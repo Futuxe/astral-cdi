@@ -385,6 +385,8 @@ export function AstralPage() {
   const [link, setLinkState] = useState<'pc' | 'synced' | 'standalone'>(onPhone() ? 'standalone' : 'pc');
   const [vaultWarning, setVaultWarning] = useState(false);
   const [phoneLink, setPhoneLink] = useState<PhoneLink>(loadLink);
+  const [pairBusy, setPairBusy] = useState(false);
+  const [pairError, setPairError] = useState('');
   const [pairing, setPairing] = useState<{ key: string; address: string | null; port: number; link: { state: 'ready' | 'allow' | 'taken' | 'manual'; url?: string } } | null>(null);
   // Sponsorware: a supporter key opens new features a few weeks before everyone gets them.
   const [supporter, setSupporter] = useSupporter();
@@ -1034,9 +1036,11 @@ export function AstralPage() {
       }
       // A task you taught comes first: its name may read like a command ("open YouTube and…").
       const known = onPhone() ? await lessons() : [];
+      if (abort.signal.aborted || runId !== runIdRef.current) return;
       const task = onPhone() ? parseTask(text, known.map((l) => l.name)) : null;
       if (task && (task.do === 'learn' || task.do === 'replay')) {
         const state = await pilotState();
+        if (abort.signal.aborted || runId !== runIdRef.current) return;
         if (state !== 'ready') {
           setPilotCard(state);
           abortRef.current = null;
@@ -1046,6 +1050,7 @@ export function AstralPage() {
       const newLook = onPhone() && !task ? lookCommand(text) : null;
       if (newLook) setLook(newLook);
       const routine = onPhone() && !task && !newLook ? await routineCommand(text, () => runId === runIdRef.current) : null;
+      if (abort.signal.aborted || runId !== runIdRef.current) return;
       const command = onPhone() && !task && !newLook && !routine ? parseCommand(text, isSynced()) : null;
       const did =
         (task && (await runTask(task, known, abort.signal))) ||
@@ -2587,19 +2592,36 @@ export function AstralPage() {
             </fieldset>
             <fieldset>
               <legend>Phone</legend>
+              <p className="jv-hint">
+                Pairing can start private HTTPS sharing through Tailscale for this PC.
+                A paired phone can use your tools and see chat history. Keep the code private.
+                Your AI keys stay on this PC.
+              </p>
               <button
                 className="jv-reset"
-                onClick={() =>
-                  void fetch('/v1/astral/phone', { method: 'POST', headers: authHeaders() })
-                    .then((r) => r.json())
-                    .then(setPairing)
-                }
+                disabled={pairBusy}
+                onClick={async () => {
+                  setPairBusy(true);
+                  setPairError('');
+                  try {
+                    const response = await fetch('/v1/astral/phone', { method: 'POST', headers: authHeaders() });
+                    if (!response.ok) throw new Error();
+                    const result = await response.json();
+                    if (!result.key || !result.link?.state) throw new Error();
+                    setPairing(result);
+                  } catch {
+                    setPairError('Could not pair. Open the dashboard on the PC running the current Astral edition and try again.');
+                  } finally {
+                    setPairBusy(false);
+                  }
+                }}
               >
-                Pair my phone
+                {pairBusy ? 'Updating phone access…' : 'Pair my phone'}
               </button>
+              {pairError && <p className="jv-hint" role="alert">{pairError}</p>}
               {pairing && (
                 <p className="jv-hint jv-pair">
-                  {pairing.address && <><LinkQr address={pairing.address} pairKey={pairing.key} /><br />On the phone: Astral, Settings, Your PC, Linked to my PC, Scan the QR code. The phone also gets your AI keys (nothing else), so keep this code to yourself.<br /></>}
+                  {pairing.address && <><LinkQr address={pairing.address} pairKey={pairing.key} /><br />On iPhone, choose Scan PC code in Settings. On Android, open Your PC and choose Scan the QR code.<br /></>}
                   PC address: {pairing.address ?? 'install Tailscale, sign in, then press Pair again'}
                   <br />
                   Pairing key: <code>{pairing.key}</code>
@@ -2616,12 +2638,25 @@ export function AstralPage() {
               )}
               <button
                 className="jv-reset"
-                onClick={() => void fetch('/v1/astral/phone', { method: 'DELETE', headers: authHeaders() }).then(() => setPairing(null))}
+                disabled={pairBusy}
+                onClick={async () => {
+                  setPairBusy(true);
+                  setPairError('');
+                  try {
+                    const response = await fetch('/v1/astral/phone', { method: 'DELETE', headers: authHeaders() });
+                    if (!response.ok || (await response.json()).paired !== false) throw new Error();
+                    setPairing(null);
+                  } catch {
+                    setPairError('Could not confirm revocation. Check the PC connection and try Unpair again.');
+                  } finally {
+                    setPairBusy(false);
+                  }
+                }}
               >
                 Unpair all phones
               </button>
               <p className="jv-hint">
-                Unpairing blocks phones from this PC, but AI keys already copied stay on the phone. If a phone is lost, replace your AI keys.
+                Unpairing revokes the pairing key for every phone. Keys added on a phone are managed on that phone.
               </p>
             </fieldset>
             <fieldset>
