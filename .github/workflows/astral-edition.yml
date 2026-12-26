@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: 'a336bcce66e171f673fbb32852de5615a0dbe4c3'
+  SOURCE: '6182a361b64a74d91406ecafa62db22f3d911a2e'
 jobs:
   interface:
     runs-on: ubuntu-latest
@@ -81,7 +81,7 @@ jobs:
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*debug*.apk' | head -1)
           test -s "$apk"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
-          cp "$apk" ../Astral-1.0.6-arm64-debug.apk
+          cp "$apk" ../Astral-1.0.7-arm64-debug.apk
           cd ..
           sha256sum Astral-*.apk > SHA256SUMS
       - uses: actions/upload-artifact@v6
@@ -118,4 +118,4 @@ jobs:
           .venv\Scripts\python.exe -IB scripts/check_prompts.py
       - name: Check desktop controls, Pilot, recognition and server behavior
         run: |
-          .venv\Scripts\python.exe -m pytest -q tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py
+          .venv\Scripts\python.exe -m pytest -q tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py tests/cli/test_doctor_astral.py tests/cli/test_doctor_cmd.py tests/test_desktop_ollama_autostart.py tests/test_desktop_startup.py tests/test_desktop_tray_mode.py tests/test_desktop_risky_keys.py tests/test_desktop_typing_pace.py tests/test_pilot_esc.py tests/test_pc_open_app.py tests/test_brain_providers.py tests/server/test_brain_error_reporting.py tests/server/test_brain_mode.py tests/server/test_heard_file_names.py tests/server/test_redaction.py tests/server/test_astral_double_answer.py tests/test_vision_mode.py
