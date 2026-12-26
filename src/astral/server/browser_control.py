@@ -284,9 +284,9 @@ def _confirm_f12_prompt() -> None:
     """
     import time
 
-    import uiautomation as auto
+    from astral.server import desktop_control as d  # first: it sets the COM mode
 
-    from astral.server import desktop_control as d
+    import uiautomation as auto  # isort: skip
 
     with auto.UIAutomationInitializerInThread():
         for _ in range(10):  # the prompt takes a moment to appear

@@ -23,6 +23,7 @@ import click
 import psutil
 from rich.console import Console
 
+from astral.cli.daemon_cmd import record_ports
 from astral.core.config import DEFAULT_CONFIG_DIR
 from astral.security.file_utils import secure_write_json
 
@@ -486,6 +487,10 @@ def gui(frontend_port: int, api_port: int, no_server: bool, no_browser: bool) ->
             "Node.js/npm is required for graphical mode. Install Node.js 22 or newer."
         )
     _check_frontend_port(frontend_port)
+    # Published for Vite's own config, which cannot see this process's arguments. Only
+    # the HUD port: the API port is published by the server that actually bound it, so a
+    # wrong --api-port here cannot make the HUD dial a port nothing listens on.
+    record_ports(hud=frontend_port)
     _ensure_frontend_dependencies(frontend, npm)
 
     # `astral start` exits non-zero when a daemon is already registered, so

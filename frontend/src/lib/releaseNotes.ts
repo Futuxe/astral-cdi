@@ -7,6 +7,16 @@ export type Notes = { version: string; items: [title: string, text: string][] };
 
 export const NOTES: Notes[] = [
   {
+    version: '1.0.7',
+    items: [
+      ['Routines', 'One phrase does several things. Say “When I say movie time, volume 40 and open Netflix”. Then just say “Movie time”.'],
+      ['Teach Astral a task', 'Say “Let me teach you to …” and do it once in any app. Astral repeats it when you ask, without an AI. It asks before it sends, buys or deletes, and never learns passwords.'],
+      ['Pilot with only a Google key', 'When Google’s first AI is overloaded, Pilot asks a second one.'],
+      ['Clearer errors', 'Pilot says which error stopped it.'],
+      ['Fixed', 'Astral no longer reads its own rules out loud.'],
+    ],
+  },
+  {
     version: '1.0.6',
     items: [
       ['Updates from inside the app', 'Astral tells you when a new version is out and installs it when you say so. Look yourself in Settings, About and help.'],

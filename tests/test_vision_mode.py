@@ -44,6 +44,43 @@ def test_reply_stream_looks_first_then_brain_sees_the_view(monkeypatch):
     assert "saw for: what is this?" in seen["last"]
 
 
+def test_a_question_while_pilot_is_on_is_answered_from_the_camera(monkeypatch):
+    """Issue #250: Pilot on, "what am I holding?" answered "I'm already driving"."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from astral.server import assistant_tools, pilot_mode
+
+    ran, seen = [], {}
+    monkeypatch.setattr(vision_mode, "look", lambda img, q: "a phone in a hand")
+    monkeypatch.setattr(pilot_mode, "active", lambda: True)
+    monkeypatch.setattr(astral_brain, "desktop_control_enabled", lambda: True)
+    monkeypatch.setattr(pilot_mode, "run", lambda c, s: ran.append(s))
+    monkeypatch.setattr(astral_brain, "_prefetch", lambda *a, **k: None)
+    monkeypatch.setattr(assistant_tools, "memory_facts", lambda: [])
+    monkeypatch.setattr(astral_brain, "_instant", lambda *a, **k: None)
+
+    def chat_stream(convo, *_a, **_k):
+        seen["convo"] = list(convo)
+        yield "You're holding a phone."
+        return {"content": "You're holding a phone."}
+
+    monkeypatch.setattr(astral_brain, "_chat_stream", chat_stream)
+    app = FastAPI()
+    app.include_router(astral_brain.astral_router)
+    r = TestClient(app, base_url="http://127.0.0.1").post(
+        "/v1/astral/reply/stream",
+        json={
+            "messages": [{"role": "user", "content": "what am I holding?"}],
+            "image": JPEG,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.text.strip() == "You're holding a phone."  # not "I'm already driving"
+    assert ran == []  # Pilot never took the question
+    assert any("a phone in a hand" in str(m.get("content")) for m in seen["convo"])
+
+
 def test_voice_commands_switch_vision_mode():
     assert (
         astral_brain._instant("v", "vision mode")

@@ -287,6 +287,18 @@ export async function fetchServerInfo(): Promise<ServerInfo> {
   return res.json();
 }
 
+/** The active brain + local model wiring, for an error report's Diagnostics section. */
+export async function fetchAstralDiagnostics(): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await apiFetch('/v1/astral/diagnostics');
+    if (!res.ok) return null;
+    const data: unknown = await res.json();
+    return data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+  } catch {
+    return null; // a report must never fail because the diagnostics call did
+  }
+}
+
 export async function checkHealth(): Promise<boolean> {
   if (isTauri()) {
     try {

@@ -1,4 +1,6 @@
 // Modified for Astral. See ASTRAL-CHANGES.md for attribution and scope.
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -10,9 +12,32 @@ import { VitePWA } from 'vite-plugin-pwa';
 // than failing the build, so the package/app stays publishable without it.
 // astral gui sets the proxy target without exposing an absolute API URL to the
 // browser, so requests stay on Vite's origin even on a custom frontend port.
+//
+// Without that env (a bare `npm run dev`, or a launcher that only spawns Vite)
+// Astral publishes the port it actually bound in ports.json next to its state,
+// because 8000 and 5173 are only the first choice: a machine with something else
+// on either port moves Astral, and a proxy pinned to 8000 then answers every
+// request with a connection refused that looks exactly like a broken server.
+const astralHome = (): string =>
+  process.env.ASTRAL_HOME
+  || (process.env.XDG_DATA_HOME ? path.join(process.env.XDG_DATA_HOME, 'openjarvis') : path.join(os.homedir(), '.astral'));
+
+const publishedPort = (name: 'api' | 'hud'): number | null => {
+  try {
+    const ports = JSON.parse(fs.readFileSync(path.join(astralHome(), 'ports.json'), 'utf8'));
+    const port = ports?.[name];
+    return typeof port === 'number' && port > 0 && port < 65536 ? port : null;
+  } catch {
+    // No Astral state yet (first run, or a plain frontend-only checkout): default.
+    return null;
+  }
+};
+
+const apiPort = publishedPort('api');
+const hudPort = publishedPort('hud');
 const apiTarget = process.env.OPENJARVIS_VITE_PROXY_TARGET
   || process.env.VITE_API_URL
-  || 'http://localhost:8000';
+  || `http://127.0.0.1:${apiPort ?? 8000}`;
 const omniTarget = (process.env.OMNIROUTE_URL || 'http://127.0.0.1:20128')
   .replace(/\/v1\/?$/, '')
   .replace(/\/+$/, '');
@@ -66,7 +91,6 @@ export default defineConfig({
               name: 'markdown',
               test: /node_modules[\\/](react-markdown|rehype-highlight|remark-gfm)[\\/]/,
             },
-            { name: 'charts', test: /node_modules[\\/]recharts[\\/]/ },
             { name: 'router', test: /node_modules[\\/]react-router[\\/]/ },
           ],
         },
@@ -74,7 +98,10 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    // The same port `astral gui` published, so the URL the app opens is the one Vite
+    // serves. A hard 5173 here would silently serve a second, stale HUD when the
+    // published one is elsewhere.
+    port: hudPort ?? 5173,
     proxy: {
       // ws: true is required for the /v1/agents/events WebSocket. Without it
       // Vite proxies the HTTP request but not the upgrade, so the socket never

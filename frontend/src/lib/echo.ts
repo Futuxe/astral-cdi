@@ -36,6 +36,27 @@ export function isBargeIn(heard: string, speaking: string): boolean {
   return long.length >= 3 && mine.length < 0.3 * long.length;
 }
 
+/** Saying just one of these while Astral is thinking or speaking stops it. */
+export const STOP_WORDS =
+  /^\s*(ok(ay)?\s+)?((astral|astral)\s+)?(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\b[\s.!,]*(astral|astral|please)?[\s.!]*$/i;
+
+/**
+ * Whether live recognition text should cut Astral off now. Stop words work
+ * while it is thinking or speaking; other speech only counts as talking over
+ * it while it is actually speaking. During "thinking" a late result of the
+ * user's own question must not abort the in-flight reply.
+ */
+export function shouldBargeIn(
+  phase: string,
+  heard: string,
+  speaking: string,
+  enabled: boolean,
+): boolean {
+  if (!enabled) return false;
+  if (STOP_WORDS.test(heard)) return phase === 'speaking' || phase === 'thinking';
+  return phase === 'speaking' && isBargeIn(heard, speaking);
+}
+
 /**
  * A reply of 1-2 words ("yes", "stop", "cancel it") is too short to tell whose voice
  * it is: its clip is mostly room noise or Astral's own last words, which made voice ID

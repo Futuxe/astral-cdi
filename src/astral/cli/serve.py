@@ -850,6 +850,12 @@ def serve(
             "authenticated requests to your instance."
         )
 
+    # A paired phone keeps its address when Astral's port changed since last time.
+    import threading
+
+    from astral.phone_link import follow_port
     from astral.server.daemon import run_server
+
+    threading.Thread(target=follow_port, args=(bind_port,), daemon=True).start()
 
     run_server(app, host=bind_host, port=bind_port, log_level="info")

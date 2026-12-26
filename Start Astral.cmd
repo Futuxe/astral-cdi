@@ -4,6 +4,7 @@ rem Starts Astral: the tray icon near the clock, the floating orb and the Astral
 rem   Start Astral.cmd            start (the first time, it asks for your AI key; you can skip)
 rem   Start Astral.cmd --setup    change your AI, keys and extras
 rem   Start Astral.cmd --no-start setup and checks only
+rem   Start Astral.cmd --shortcut add the Desktop and Start Menu shortcuts
 rem This window says what is wrong if Astral can't start, and stays open so you can read it.
 title Astral
 cd /d "%~dp0"

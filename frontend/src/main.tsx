@@ -9,7 +9,10 @@ import App from './App';
 import { AstralPage } from './pages/AstralPage';
 import { initApiBase } from './lib/api';
 import { onPhone } from './lib/phone';
+import { installConsoleCapture } from './lib/errorReport';
 import './index.css';
+
+installConsoleCapture();
 
 function applyTheme() {
   try {

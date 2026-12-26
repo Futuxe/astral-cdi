@@ -7,6 +7,8 @@ import logging
 
 import pytest
 
+from tests.clock_fakes import own_clock
+
 astral_desktop = pytest.importorskip("astral.astral_desktop")
 
 
@@ -42,7 +44,7 @@ def services(monkeypatch, tmp_path):
     monkeypatch.setattr(astral_desktop, "_port_open", port_open)
     monkeypatch.setattr(astral_desktop, "_is_hud", lambda port: False)
     monkeypatch.setattr(astral_desktop, "_pick_port", lambda first, ours, env: first)
-    monkeypatch.setattr(astral_desktop.time, "sleep", lambda s: None)
+    own_clock(monkeypatch, astral_desktop, sleep=lambda s: None)
     monkeypatch.setattr(astral_desktop, "_uses_local_omniroute", lambda: True)
     monkeypatch.setattr(astral_desktop, "_CHILDREN", [])
     return state

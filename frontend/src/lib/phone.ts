@@ -189,7 +189,7 @@ export async function fetchHistory(limit = 30): Promise<HistoryEntry[]> {
   if (!isSynced()) return readQueue(queueFor(loadLink())).slice(-limit);
   try {
     const r = await fetch(`${hub()}/v1/astral/history?limit=${limit}`, { headers: authHeaders(), redirect: 'error' });
-    return r.ok ? ((await r.json()).entries as HistoryEntry[]) : [];
+    return r.ok ? (((await r.json()).entries as HistoryEntry[] | undefined) ?? []) : [];
   } catch {
     return [];
   }

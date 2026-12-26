@@ -2,8 +2,9 @@
 """Astral desktop app: a tray icon that keeps Astral running in the background
 and optionally listening for "Astral".
 
-Run:  .venv\\Scripts\\pythonw.exe -m astral.astral_desktop
-(the tray menu can also make it start with Windows).
+Run:  .venv\\Scripts\\pythonw.exe -m astral.astral_desktop   (Windows)
+      .venv/bin/python -m astral.astral_desktop            (Linux)
+(the tray menu can also make it start at login).
 
 Privacy by design:
 - The tray uses local Whisper. Each command must begin with Astral.
@@ -37,7 +38,7 @@ import httpx
 import numpy as np
 
 from astral.voice_gate import PendingAnswer, short_reply
-from astral import voice_id
+from astral import first_run, voice_id
 from astral.core.paths import get_config_dir
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,12 +52,19 @@ SR = 16000
 CHUNK = 1280  # 80 ms, openWakeWord's frame size
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+IS_WIN = sys.platform == "win32"
+AUTOSTART = (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    / "autostart"
+    / "astral.desktop"
+)  # Linux: the freedesktop login-autostart entry
 
 log = logging.getLogger("astral.desktop")
 
 _DEFAULTS = {
     "listening": False,
     "private_voice": True,
+    "ollama_autostart": False,
     "mic": "",
     "voice": "",  # "" = Astral voice
     "wake_threshold": 0.5,
@@ -185,6 +193,67 @@ def _omniroute_cmd() -> str | None:
     return shutil.which("omniroute")
 
 
+_LOOPBACK = ("127.0.0.1", "localhost", "::1", "0.0.0.0")
+
+
+def _ollama_cmd() -> str | None:
+    """Ollama's launcher: on PATH, or in the folder its installer picks by default —
+    that installer does not always add PATH, and a switch that silently does nothing
+    because of that is worse than no switch."""
+    if found := shutil.which("ollama"):
+        return found
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        exe = Path(local) / "Programs" / "Ollama" / "ollama.exe"
+        if exe.exists():
+            return str(exe)
+    return None
+
+
+def _is_local_ollama(url: str) -> bool:
+    """An Ollama on this PC, which is the only one this program can start."""
+    return urlparse(url).hostname in _LOOPBACK
+
+
+def _ollama_answers(url: str) -> bool:
+    try:
+        return httpx.get(f"{url}/api/tags", timeout=1.5).is_success
+    except httpx.HTTPError:
+        return False
+
+
+def ensure_ollama(url: str, enabled: bool, out) -> str | None:  # noqa: ANN001
+    """Start Ollama for the local model, when the user asked for it. Returns a plain
+    problem for the tray, or None.
+
+    Off unless desktop.json says so: Astral starting a service nobody asked for is
+    indistinguishable from a fault. It is already on for most Windows installs —
+    Ollama's own installer adds itself to the Run key — so this matters for the PCs
+    where it was turned off, or installed from a zip."""
+    if not enabled or _ollama_answers(url):
+        return None
+    if not _is_local_ollama(url):
+        log.info("Ollama is at %s, another machine: not starting it here", url)
+        return None
+    cmd = _ollama_cmd()
+    if cmd is None:
+        log.warning("Ollama isn't installed, so the local model can't be started")
+        return (
+            "Ollama isn't installed: the local model needs https://ollama.com/download"
+        )
+    log.info("Starting Ollama")
+    if _spawn("Ollama", [cmd, "serve"], out, Path.home()) is None:
+        return "Ollama didn't start: the local model stays off until it does"
+    return None
+
+
+def _astral_cmd() -> list[str]:
+    """Runs Astral's CLI: never astral.exe, which Smart App Control blocks (#46).
+    Windows keeps its fixed venv path; elsewhere the running interpreter is the venv's."""
+    exe = str(ROOT / ".venv" / "Scripts" / "python.exe") if IS_WIN else sys.executable
+    return [exe, "-m", "astral.cli"]
+
+
 def _spawn(what: str, cmd: list[str], out, cwd: Path) -> subprocess.Popen | None:  # noqa: ANN001
     """Start a hidden background service. A failure is logged and returns None: one
     service that can't start must not stop the others (or the tray) from coming up."""
@@ -231,6 +300,12 @@ def ensure_services() -> list[str]:
                     "OmniRoute didn't start: answering from the local model"
                 )
                 want_omni = False
+    # Before the server, so the first reply already has a model to fall back to.
+    problem = ensure_ollama(
+        first_run.ollama_url(), bool(load_settings().get("ollama_autostart")), out
+    )
+    if problem:
+        problems.append(problem)
     port = _api_port()
     API = f"http://127.0.0.1:{port}"
     HUD_PORT = _pick_port(5173, _is_hud, "ASTRAL_HUD_PORT")
@@ -249,8 +324,7 @@ def ensure_services() -> list[str]:
         log.info("Starting Astral server")
         server = _spawn(
             "the Astral server",
-            [str(ROOT / ".venv" / "Scripts" / "python.exe"), "-m", "astral.cli"]
-            + ["serve", "--port", str(port)],
+            [*_astral_cmd(), "serve", "--port", str(port)],
             out,
             ROOT,
         )
@@ -259,8 +333,8 @@ def ensure_services() -> list[str]:
             return problems
     if not _is_hud(HUD_PORT):
         log.info("Starting Astral HUD")
-        hud_cmd = [str(ROOT / ".venv" / "Scripts" / "python.exe"), "-m", "astral.cli"]
-        hud_cmd += ["gui", "--no-browser", "--no-server", "--api-port", str(port)]
+        hud_cmd = [*_astral_cmd(), "gui", "--no-browser", "--no-server"]
+        hud_cmd += ["--api-port", str(port)]
         hud_cmd += ["--frontend-port", str(HUD_PORT)]
         if _spawn("the Astral HUD", hud_cmd, out, ROOT) is None:
             problems.append("The Astral window (HUD) didn't start")
@@ -317,6 +391,16 @@ def stop_services() -> None:
 
 
 def set_autostart(on: bool) -> None:
+    if not IS_WIN:
+        if on:
+            AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
+            AUTOSTART.write_text(
+                "[Desktop Entry]\nType=Application\nName=Astral\n"
+                f'Exec="{sys.executable}" -m astral.astral_desktop\n'
+            )
+        else:
+            AUTOSTART.unlink(missing_ok=True)
+        return
     import winreg
 
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
@@ -333,6 +417,8 @@ def set_autostart(on: bool) -> None:
 
 
 def autostart_on() -> bool:
+    if not IS_WIN:
+        return AUTOSTART.is_file()
     import winreg
 
     try:
@@ -451,6 +537,21 @@ class Mouth:
         return astral_voice.synth(text, self.s.get("voice") or None)
 
     def _local(self, text: str, gen: int) -> None:
+        if not IS_WIN:
+            espeak = shutil.which("espeak-ng") or shutil.which("espeak")
+            if not espeak:
+                log.warning("No offline voice: install espeak-ng")
+                return
+            # text on stdin, so a reply starting with "-" is never read as a flag
+            p = subprocess.Popen([espeak], stdin=subprocess.PIPE)
+            p.stdin.write(text.encode())
+            p.stdin.close()
+            while p.poll() is None:
+                if gen != self.gen:
+                    p.terminate()
+                    return
+                time.sleep(0.1)
+            return
         import comtypes.client
 
         if self._sapi is None:
@@ -484,10 +585,12 @@ class Mouth:
             self.synthesizing = False
 
     def _loop(self) -> None:
-        import comtypes
         import sounddevice as sd
 
-        comtypes.CoInitialize()
+        if IS_WIN:
+            import comtypes
+
+            comtypes.CoInitialize()
         while True:
             gen, text, audio, ticket = self.ready.get()
             if gen != self.gen:
@@ -583,10 +686,19 @@ class Brain:
 # -- ears ------------------------------------------------------------------------------------
 
 
+def _mic_api() -> int:
+    """The audio API whose mics are listed: MME on Windows, PortAudio's default elsewhere."""
+    import sounddevice as sd
+
+    if not IS_WIN:
+        return sd.default.hostapi
+    return next(i for i, h in enumerate(sd.query_hostapis()) if h["name"] == "MME")
+
+
 def pick_mic(wanted: str) -> int | None:
     import sounddevice as sd
 
-    mme = next(i for i, h in enumerate(sd.query_hostapis()) if h["name"] == "MME")
+    mme = _mic_api()
     mics = [
         (i, d["name"])
         for i, d in enumerate(sd.query_devices())
@@ -609,7 +721,7 @@ def pick_mic(wanted: str) -> int | None:
 def list_mics() -> list[str]:
     import sounddevice as sd
 
-    mme = next(i for i, h in enumerate(sd.query_hostapis()) if h["name"] == "MME")
+    mme = _mic_api()
     return [
         d["name"]
         for d in sd.query_devices()
@@ -818,23 +930,48 @@ class Ears:
 
 # -- HUD window + floating widget ------------------------------------------------------------------
 
-EDGE = next(
-    (
-        p
-        for p in (
-            Path(os.environ.get("ProgramFiles(x86)", ""))
-            / "Microsoft/Edge/Application/msedge.exe",
-            Path(os.environ.get("ProgramFiles", ""))
-            / "Microsoft/Edge/Application/msedge.exe",
-        )
-        if p.is_file()
-    ),
-    None,
-)
+
+def _find_browser() -> Path | None:
+    """Edge on Windows, else the first Chromium-family browser on PATH."""
+    return next(
+        (
+            p
+            for p in (
+                Path(os.environ.get("ProgramFiles(x86)", ""))
+                / "Microsoft/Edge/Application/msedge.exe",
+                Path(os.environ.get("ProgramFiles", ""))
+                / "Microsoft/Edge/Application/msedge.exe",
+            )
+            if p.is_file()
+        ),
+        None,
+    ) or next(  # Linux: any Chromium-family browser can open the HUD as an app window
+        (
+            Path(p)
+            for n in (
+                "microsoft-edge-stable",
+                "microsoft-edge",
+                "chromium",
+                "chromium-browser",
+                "google-chrome-stable",
+                "google-chrome",
+                "brave-browser",
+                "brave",
+            )
+            if not IS_WIN and (p := shutil.which(n))
+        ),
+        None,
+    )
+
+
+EDGE = _find_browser()
+_HUD_PROC: list[subprocess.Popen] = []  # Linux: the HUD's own browser instance
 
 
 def _hud_window() -> int:
     """The open HUD app window (Edge, titled just "Astral"), or 0."""
+    if not IS_WIN:
+        return 0
     from ctypes import wintypes
 
     user32, found = ctypes.windll.user32, []
@@ -898,6 +1035,9 @@ def open_hud() -> None:
     is up, or bring the one already open to the front."""
     if _focus_hud():
         return
+    # shortcut: Linux can't raise the open HUD (Wayland forbids it), so it just stays put.
+    if _HUD_PROC and _HUD_PROC[0].poll() is None:
+        return
     guard = _acquire_hud_launch_guard()
     if guard is None:
         return
@@ -918,10 +1058,12 @@ def open_hud() -> None:
             if _focus_hud():
                 return
             if EDGE:  # fixed exe paths, arg lists, no shell (semgrep false positive)
-                subprocess.Popen(
-                    [str(EDGE), f"--app={url}", "--window-size=1280,820"],  # nosemgrep
-                    creationflags=NOWIN,
-                )
+                args = [str(EDGE), f"--app={url}", "--window-size=1280,820"]
+                if not IS_WIN:  # own profile = own process, so we can tell it is open
+                    args.append(f"--user-data-dir={HOME_DIR / 'hud-browser'}")
+                _HUD_PROC[:] = [
+                    subprocess.Popen(args, creationflags=NOWIN)  # nosemgrep
+                ]
             else:
                 webbrowser.open(url)
             # Keep the guard briefly until Edge creates its window so rapid clicks don't duplicate it.
@@ -945,6 +1087,8 @@ _HUD_RECT: list[int] = []  # where the HUD window was before it floated
 def float_hud(on: bool) -> None:
     """Vision mode while Astral works on the PC: shrink the HUD window to a small camera
     that stays on top of every app (drag it by its title bar), then put it back."""
+    if not IS_WIN:  # shortcut: Wayland can't pin or move another app's window
+        return
     from ctypes import wintypes
 
     user32, hwnd = ctypes.windll.user32, _hud_window()
@@ -1016,7 +1160,7 @@ def widget_label_font(size: int) -> tuple[str, int, str]:
 class Widget:
     """Small always-on-top orb: dim when idle, bright while you talk to Astral. Click = open Astral, drag = move."""
 
-    KEY = "#010203"  # this colour is see-through on Windows
+    KEY = "#010203"  # this colour is see-through on Windows (a dark square on Linux)
     ALPHA = {
         "idle": 0.9,
         "follow": 1.0,
@@ -1035,16 +1179,19 @@ class Widget:
         import tkinter as tk
 
         self.app = app
-        self.SIZE = round(
-            96 * ctypes.windll.user32.GetDpiForSystem() / 96
-        )  # same look at any display scale
         self.root = tk.Tk()
         self.root.withdraw()
+        dpi = (
+            ctypes.windll.user32.GetDpiForSystem()
+            if IS_WIN
+            else self.root.winfo_fpixels("1i")
+        )
+        self.SIZE = round(96 * dpi / 96)  # same look at any display scale
         self.win = tk.Toplevel(self.root)
         self.win.overrideredirect(True)
-        self.win.attributes(
-            "-topmost", True, "-transparentcolor", self.KEY, "-alpha", 0.4
-        )
+        self.win.attributes("-topmost", True, "-alpha", 0.4)
+        if IS_WIN:  # Tk has no see-through colour on X11
+            self.win.attributes("-transparentcolor", self.KEY)
         self.win.configure(bg=self.KEY)
         self.LABEL_H = round(self.SIZE * 0.3)
         self.canvas = tk.Canvas(
@@ -1069,8 +1216,11 @@ class Widget:
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         x, y = app.s.get("widget_pos") or (sw - self.SIZE - 24, sh - self.SIZE - 90)
         # keep it on screen, counting every monitor (the virtual desktop)
-        m = ctypes.windll.user32.GetSystemMetrics
-        vx, vy, vw, vh = m(76), m(77), m(78), m(79)
+        if IS_WIN:
+            m = ctypes.windll.user32.GetSystemMetrics
+            vx, vy, vw, vh = m(76), m(77), m(78), m(79)
+        else:  # the X screen already spans every monitor
+            vx, vy, vw, vh = 0, 0, sw, sh
         x, y = (
             min(max(vx, x), vx + vw - self.SIZE),
             min(max(vy, y), vy + vh - self.SIZE),
@@ -1099,7 +1249,8 @@ class Widget:
                 log.exception("Orb rendering failed")
 
         threading.Thread(target=render, daemon=True, name="astral-orb").start()
-        self._pill_init(tk, sw)
+        if IS_WIN:  # Pilot (and its pill) is Windows-only for now
+            self._pill_init(tk, sw)
         self.menu = tk.Menu(self.win, tearoff=0)
         self.menu.add_command(label="Open Astral", command=open_hud)
         self.menu.add_command(label="Hide this widget", command=app.toggle_widget)
@@ -1180,7 +1331,8 @@ class Widget:
         if self.app.done:
             self.root.destroy()
             return
-        self._pill_frame()
+        if IS_WIN:
+            self._pill_frame()
         state = self.app.state or "starting"
         visible = self.app.s.get("widget", True)
         if visible != self.shown:
@@ -1224,6 +1376,15 @@ class AstralApp:
         "starting": (110, 110, 110),
         "failed": (180, 0, 200),
     }
+    # One line per brain mode from /v1/astral/brain, for the tray tooltip and menu. What
+    # "local" proves is who answers, not that nothing at all leaves: a vision question
+    # still posts its frame to a cloud key when one is set, so the words claim only this.
+    MODES = {
+        "local": "local (this PC answers)",
+        "hybrid": "hybrid (cloud, then local)",
+        "cloud": "cloud",
+        "none": "no brain (see desktop.log)",
+    }
     TIPS = {
         "idle": 'Astral: say "Astral"',
         "follow": "Astral: say yes or no",
@@ -1247,6 +1408,8 @@ class AstralApp:
         self.pilot_info = {"step": 0, "since": 0.0, "took": 0.0}
         self.conversing = False
         self.state = ""
+        self.mode = ""  # "local" / "hybrid" / "cloud" / "none", from the server
+        self.mode_checked = 0.0
         self.icon = None
         self.done = False
 
@@ -1265,14 +1428,35 @@ class AstralApp:
         self.state = state
         report_state(state)
         self.icon.icon = self._image(self.COLORS[state])
-        self.icon.title = self.TIPS[state]
+        self._retitle()
+
+    def _retitle(self) -> None:
+        """The tooltip says both what it is doing and where the answers come from: the
+        second half is what tells a user with a dead key that the PC is answering."""
+        if self.icon is None:
+            return
+        tip = self.TIPS.get(self.state or "starting", "Astral")
+        word = self.MODES.get(self.mode)
+        self.icon.title = f"{tip} · {word}" if word else tip
+
+    def _read_mode(self) -> None:
+        try:
+            d = httpx.get(f"{API}/v1/astral/brain", timeout=5).json()
+        except Exception:
+            return
+        mode = d.get("mode") if isinstance(d, dict) else None
+        if mode in self.MODES and mode != self.mode:
+            self.mode = mode
+            self._retitle()
 
     def _events(self) -> None:
         """Speak reminders / morning brief and pause while the HUD listens."""
         vision = False
+        # one client: httpx.get sets up TLS each time, which cost 12% of a core while idle
+        client = httpx.Client()
         while True:
             try:
-                d = httpx.get(
+                d = client.get(
                     f"{API}/v1/astral/events", params={"client": "desktop"}, timeout=5
                 ).json()
                 self.hud_listening = bool(d.get("hud_listening"))
@@ -1286,6 +1470,9 @@ class AstralApp:
                 }
                 if d.get("restart_at", 0) > self.started:  # "Astral, restart yourself"
                     self._restart()
+                if self.mode_checked < time.time() - 30:
+                    self.mode_checked = time.time()
+                    self._read_mode()
                 for ev in d.get("events", []):
                     if (
                         time.time() - ev.get("ts", 0) < 600
@@ -1367,11 +1554,21 @@ class AstralApp:
                 self._toggle("private_voice"),
                 checked=lambda _i: self.s["private_voice"],
             ),
+            Item(
+                lambda _i: f"Brain: {self.MODES.get(self.mode, 'checking…')}",
+                lambda *_: None,
+                enabled=False,
+            ),
             Item("Microphone", pystray.Menu(*mics)),
             Item(
-                "Start with Windows",
+                "Start with Windows" if IS_WIN else "Start at login",
                 lambda *_: set_autostart(not autostart_on()),
                 checked=lambda _i: autostart_on(),
+            ),
+            Item(
+                "Start Ollama with Astral",
+                lambda *_: self._toggle_ollama(),
+                checked=lambda _i: bool(self.s.get("ollama_autostart", False)),
             ),
             Item(
                 "Pilot mode (I drive the PC)",
@@ -1387,6 +1584,23 @@ class AstralApp:
             ),
             Item("Quit Astral", self.quit),
         )
+
+    def _toggle_ollama(self) -> None:
+        """Keep the local model's server running while Astral runs.
+
+        Switching it on starts Ollama at once: a switch that says yes and then does
+        nothing until the next restart is a worse answer than no switch at all."""
+        self.s["ollama_autostart"] = not self.s.get("ollama_autostart", False)
+        save_settings(self.s)
+        if not self.s["ollama_autostart"]:
+            return
+        url = first_run.ollama_url()
+        if _ollama_answers(url):
+            self.notify(f"Ollama is already running at {url}.")
+            return
+        with open(HOME_DIR / "desktop-services.log", "ab") as out:
+            problem = ensure_ollama(url, True, out)
+        self.notify(problem or f"Starting Ollama at {url}.")
 
     def toggle_widget(self) -> None:
         self.s["widget"] = not self.s.get("widget", True)
@@ -1433,6 +1647,9 @@ class AstralApp:
     def run(self) -> None:
         import pystray
 
+        # Linux: open Tk before the tray starts. Tk holds the GIL while it connects to X,
+        # and pystray grabs the whole X server for a moment: together they deadlock.
+        widget = None if IS_WIN else Widget(self)
         self.icon = pystray.Icon(
             "astral",
             self._image(self.COLORS["starting"]),
@@ -1441,7 +1658,7 @@ class AstralApp:
         )
         threading.Thread(target=self._boot, daemon=True, name="astral-boot").start()
         self.icon.run_detached()  # tray runs in the background; the widget needs the main thread
-        Widget(self).run()
+        (widget or Widget(self)).run()
         if self.done:
             # Daemon threads still hold native PortAudio/ctranslate2/COM state; Py_FinalizeEx
             # crashes with 0xc0000374 on Windows, causing watchdog() to restart after Quit.
@@ -1472,6 +1689,26 @@ def watchdog() -> None:
         time.sleep(3)
 
 
+_LOCK: list = []  # Linux: the open lock file, held while the app runs
+
+
+def already_running() -> bool:
+    """True when another copy of the desktop app holds the lock."""
+    if IS_WIN:
+        ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\AstralDesktop")
+        return ctypes.windll.kernel32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
+    import fcntl
+
+    f = open(HOME_DIR / "desktop.lock", "w")  # noqa: SIM115 -- held until exit
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return True
+    _LOCK.append(f)
+    return False
+
+
 def main() -> None:
     HOME_DIR.mkdir(exist_ok=True)
     logging.basicConfig(
@@ -1484,8 +1721,7 @@ def main() -> None:
         watchdog()
         return
     # One copy only (a second one would answer every question twice).
-    ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\AstralDesktop")
-    if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+    if already_running():
         if "--open" in sys.argv:  # already running: the shortcut just opens the window
             open_hud()
             time.sleep(3)

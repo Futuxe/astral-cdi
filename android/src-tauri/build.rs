@@ -26,11 +26,12 @@ fn main() {
                     "gemmadelete",
                     "open",
                     "paste",
+                    "saveqr",
                     "vaultget",
                     "vaultset",
                 ]),
             )
-            .plugin("astralpilot", plugin(&["state", "allow", "fly", "halt"]))
+            .plugin("astralpilot", plugin(&["state", "allow", "fly", "halt", "learn", "replay", "lessons", "unlearn"]))
             .plugin("astralcommand", plugin(&["run", "lookup"]))
             .plugin("astralupdate", plugin(&["state", "get", "install"])),
     )
