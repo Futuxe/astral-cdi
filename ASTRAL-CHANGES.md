@@ -14,7 +14,6 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `README.md`
 - `Start Astral.cmd`
 - `android/.gitignore`
-- `android/CREDITS.md`
 - `android/README.md`
 - `android/src-tauri/.gitignore`
 - `android/src-tauri/Cargo.lock`
@@ -137,6 +136,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `docs/development/roadmap.md`
 - `docs/downloads.md`
 - `docs/gen_install_script.py`
+- `docs/getting-started/android.md`
 - `docs/getting-started/configuration.md`
 - `docs/getting-started/install.md`
 - `docs/getting-started/installation.md`
@@ -190,6 +190,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `docs/user-guide/system-access.md`
 - `docs/user-guide/telemetry.md`
 - `docs/user-guide/tools.md`
+- `docs/user-guide/troubleshooting.md`
 - `examples/astral/spec_search_quickstart.py`
 - `examples/browser_assistant/README.md`
 - `examples/browser_assistant/browser_assistant.py`

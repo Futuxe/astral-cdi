@@ -1,126 +1,19 @@
-# Astral on native Windows
+# Windows setup
 
-Phase-1 of the native-Windows-support RFC (#298). Mirrors the Linux
-(`deploy/systemd/`) and macOS (`deploy/launchd/`) deployments — but for
-PowerShell, without WSL2 or Docker.
+For the voice assistant and dashboard, follow [the regular setup](../../README.md#installation). Run `Setup Astral.cmd` once and open `Start Astral.cmd`. To add per-user desktop and Start Menu shortcuts, run `"Start Astral.cmd" --shortcut` in a Command Prompt from the extracted folder.
 
-## One-liner install
+## Optional native server
 
-In an elevated-or-regular PowerShell:
+The PowerShell installer in this folder targets the separate server deployment. Review it before use. It can install prerequisites and Ollama, download a starter model, create a command shim and change your user PATH. The scheduled task is optional. The ordinary voice assistant works without it.
 
-```powershell
-irm https://codeWithNitish01.github.io/Astral/install.ps1 | iex
-```
-
-What it does:
-
-1. Refuses non-Windows hosts and Windows < 10 1809.
-2. Checks Python 3.11 – 3.13 (3.14 has no numpy wheels yet — see #432).
-3. Checks `git` on PATH.
-4. Installs `uv` (https://astral.sh/uv) if absent.
-5. Clones the Astral repository to `%LOCALAPPDATA%\Astral`
-   (override with `$env:ASTRAL_HOME`).
-6. Runs `uv sync --extra desktop --group desktop-native` so the FastAPI server,
-   speech backend, and native extension are importable.
-7. Optionally prompts to register a scheduled task that auto-starts the
-   server at logon.
-
-Flags (when invoked directly rather than via `irm | iex`):
-
-| Flag | Effect |
-|------|--------|
-| `-Service` | Register the scheduled task without prompting |
-| `-SkipService` | Don't prompt; don't register |
-| `-Force` | Re-run all steps even if already done |
-
-`irm | iex` can't pass `param()` args into a piped script string, so
-the same knobs are honored via env vars when the corresponding flag is
-absent:
+Install [uv](https://docs.astral.sh/uv/) first. The native extension needs Microsoft C++ build tools. In PowerShell from the extracted source, the command below skips registration of the login task.
 
 ```powershell
-$env:OPENJARVIS_SKIP_SERVICE = '1'
-irm https://codeWithNitish01.github.io/Astral/install.ps1 | iex
+.\deploy\windows\install.ps1 -SkipService
 ```
 
-The available env vars: `OPENJARVIS_SKIP_SERVICE`, `OPENJARVIS_SERVICE`,
-`OPENJARVIS_FORCE`. If you need richer control, save the script first
-(`irm ... -OutFile install.ps1; .\install.ps1 -Force`).
+The default source is `Futuxe/astral-cdi` on `astral-edition`. The default checkout lives in `%LOCALAPPDATA%\Astral\src`. `-Force` requests a fast-forward update. If that path contains a different repository or branch, choose a separate `ASTRAL_HOME` to keep the checkouts independent.
 
-## Manual scheduled-task setup
+## Removing the optional service
 
-If you skipped the prompt during install, you can register / inspect /
-remove the task with `astral-service.ps1`:
-
-```powershell
-$srv = "$env:LOCALAPPDATA\Astral\src\deploy\windows\astral-service.ps1"
-
-# install (idempotent — replaces existing)
-powershell -ExecutionPolicy Bypass -File $srv install
-
-# status
-powershell -ExecutionPolicy Bypass -File $srv status
-
-# remove
-powershell -ExecutionPolicy Bypass -File $srv uninstall
-```
-
-The task runs as the current user with `LogonType=Interactive` and
-`RunLevel=Limited`. It restarts up to 3 times on failure (1-minute
-gap), has no execution-time limit, and starts when available (catches
-up if missed).
-
-## Loopback vs LAN-exposed
-
-By default the scheduled task binds `127.0.0.1` — reachable only from
-this machine, no API key required. This matches launchd parity (see
-`deploy/launchd/com.openjarvis.plist`).
-
-To expose on your LAN:
-
-```powershell
-# 1. Generate an API key. The server REFUSES to bind 0.0.0.0 without one.
-$env:OPENJARVIS_API_KEY = (uv run astral auth generate-key)
-
-# 2. Re-register the task with -ListenHost 0.0.0.0.
-powershell -ExecutionPolicy Bypass -File $srv install -ListenHost 0.0.0.0
-```
-
-`astral-service.ps1 install` refuses `-ListenHost 0.0.0.0` if
-`$env:OPENJARVIS_API_KEY` is unset — same guard as the systemd unit's
-`EnvironmentFile=/etc/openjarvis/env`.
-
-## Parity table
-
-| Concern | systemd | launchd | Windows |
-|---------|---------|---------|---------|
-| Service definition | `deploy/systemd/openjarvis.service` | `deploy/launchd/com.openjarvis.plist` | `deploy/windows/astral-service.ps1` (cmdlet-driven) |
-| Default bind | `0.0.0.0` (with API key) | `127.0.0.1` (no API key) | `127.0.0.1` (no API key) |
-| Restart on failure | `Restart=on-failure RestartSec=5` | `KeepAlive=true` | `RestartCount=3 RestartInterval=PT1M` |
-| Auto-start | `multi-user.target` | `RunAtLoad=true` | `AtLogOn` trigger |
-
-## Updating
-
-To pull the latest:
-
-```powershell
-cd "$env:LOCALAPPDATA\Astral\src"
-git pull --ff-only
-uv sync --extra desktop --group desktop-native
-```
-
-Or re-run the installer with `-Force`:
-
-```powershell
-irm https://codeWithNitish01.github.io/Astral/install.ps1 | iex
-# (then re-run with the file directly, passing -Force)
-```
-
-## Uninstall
-
-```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Astral\src\deploy\windows\astral-service.ps1" uninstall
-Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Astral"
-```
-
-Uninstalling does NOT remove `uv` (it's a separate tool — you may have
-other Python projects using it).
+If you explicitly registered the login task, use the matching `astral-service.ps1 uninstall` command in the deployment folder to remove it. Review your saved data before removing an installation folder. Keep provider keys and phone pairing secrets private.

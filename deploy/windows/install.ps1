@@ -14,7 +14,7 @@
       2. Check Python 3.11 - 3.13 on PATH (3.14 has no numpy wheels yet,
          see #432).
       3. Check git on PATH.
-      4. Install uv (https://astral.sh/uv) if absent.
+      4. Check for uv on PATH.
       5. Clone the Astral repository to $env:LOCALAPPDATA\Astral
          (override with $env:ASTRAL_HOME).
       5b. Check for MSVC build tools and explain how to install them if absent - the mandatory
@@ -24,24 +24,13 @@
       7. Optionally register the scheduled-task service (see
          deploy/windows/astral-service.ps1).
 
-    Usage (one-liner):
-      irm https://codeWithNitish01.github.io/Astral/install.ps1 | iex
+    From the extracted Astral source:
+      .\deploy\windows\install.ps1 -SkipService
 
-    Usage (file invocation, supports flags):
-      irm https://codeWithNitish01.github.io/Astral/install.ps1 -OutFile install.ps1
-      .\install.ps1 -SkipService
-
-    Flags (when running the file directly):
-      -SkipService    Don't prompt for / install the scheduled task.
-      -Service        Install the scheduled task without prompting.
-      -Force          Re-run all steps even if already done.
-
-    Under `irm | iex` the param block is unreachable (Invoke-Expression
-    can't pass named args into a piped script string), so the same knobs
-    are honored via env vars when the corresponding flag is absent:
-      $env:OPENJARVIS_SKIP_SERVICE = '1'
-      $env:OPENJARVIS_SERVICE      = '1'
-      $env:OPENJARVIS_FORCE        = '1'
+    For the voice assistant and dashboard use Setup Astral.cmd instead.
+    The separate native server installer can download tools, install the
+    local model, and register an optional scheduled task when requested.
+    Use -Force to update an existing checkout of the Astral edition.
 
 .NOTES
     Loopback default: the scheduled-task service binds 127.0.0.1, so no
@@ -60,9 +49,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Env-var fallback for the `irm | iex` path, where the param block is
-# unreachable (see header comment). Any explicit -switch wins; env vars
-# only fill in the gaps.
+# Respect explicit flags before the existing environment defaults.
 if (-not $SkipService -and $env:OPENJARVIS_SKIP_SERVICE) { $SkipService = $true }
 if (-not $Service     -and $env:OPENJARVIS_SERVICE)      { $Service     = $true }
 if (-not $Force       -and $env:OPENJARVIS_FORCE)        { $Force       = $true }
@@ -78,7 +65,7 @@ function Write-Fail  ($msg) {
     Write-Host "[fail]  $msg" -ForegroundColor Red
     # A terminating error aborts this installer while returning control to an
     # existing interactive PowerShell. `exit` would close the entire host when
-    # the documented `irm ... | iex` command is run in a terminal (#868).
+    # the installer is run in a terminal (#868).
     throw [System.InvalidOperationException]::new([string] $msg)
 }
 
@@ -238,30 +225,13 @@ or download from https://git-scm.com, then re-run this installer.
 Write-Ok "git ($gitExe)"
 
 # ---------------------------------------------------------------------------
-# 4. uv check / install
+# 4. uv check
 # ---------------------------------------------------------------------------
 
 Write-Info "Checking uv..."
 $uvExe = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $uvExe) {
-    Write-Info "Installing uv via astral.sh/uv (official PowerShell installer)..."
-    try {
-        Invoke-RestMethod -Uri 'https://astral.sh/uv/install.ps1' -UseBasicParsing | Invoke-Expression
-    } catch {
-        Write-Fail "uv install failed: $($_.Exception.Message)"
-    }
-    # The astral installer puts uv at %USERPROFILE%\.local\bin\uv.exe and
-    # adds that dir to the User PATH. The current process's PATH isn't
-    # refreshed automatically - prepend the install dir so the rest of
-    # this script picks it up.
-    $uvDir = Join-Path $env:USERPROFILE '.local\bin'
-    if (Test-Path (Join-Path $uvDir 'uv.exe')) {
-        $env:Path = "$uvDir;$env:Path"
-    }
-    $uvExe = (Get-Command uv -ErrorAction SilentlyContinue).Source
-    if (-not $uvExe) {
-        Write-Fail "uv installed but isn't on PATH. Re-open a fresh PowerShell and re-run."
-    }
+    Write-Fail "Install uv from https://docs.astral.sh/uv/ and reopen your terminal."
 }
 Write-Ok "uv ($uvExe)"
 
@@ -285,10 +255,21 @@ if (-not (Test-Path $installRoot)) {
 $repoUrl = if ($env:OPENJARVIS_REPO_URL) {
     $env:OPENJARVIS_REPO_URL
 } else {
-    'https://github.com/codeWithNitish01/OpenUltron.git'
+    'https://github.com/Futuxe/astral-cdi.git'
 }
 
+$sourceOptions = @()
+if (-not $env:OPENJARVIS_REPO_URL) {
+    $sourceOptions = @('--branch', 'astral-edition', '--single-branch')
+}
 if (Test-Path (Join-Path $srcDir '.git')) {
+    if (-not $env:OPENJARVIS_REPO_URL) {
+        $currentBranch = & $gitExe -C $srcDir branch --show-current
+        $origin = & $gitExe -C $srcDir remote get-url origin
+        if ($currentBranch -ne 'astral-edition' -or $origin -ne $repoUrl) {
+            Write-Fail "Existing checkout is not the Astral edition. Choose a different ASTRAL_HOME. Your checkout was left intact."
+        }
+    }
     if ($Force) {
         Write-Info "Force: pulling latest from $repoUrl..."
         & $gitExe -C $srcDir pull --ff-only
@@ -301,9 +282,9 @@ if (Test-Path (Join-Path $srcDir '.git')) {
     # Preserve history without partial-clone lazy fetches from local sources,
     # which may themselves be shallow. Remote sources can omit old blobs.
     if ($repoUrl -like 'file://*' -or (Test-Path -LiteralPath $repoUrl -ErrorAction SilentlyContinue)) {
-        & $gitExe clone $repoUrl $srcDir
+        & $gitExe clone @sourceOptions $repoUrl $srcDir
     } else {
-        & $gitExe clone --filter=blob:none $repoUrl $srcDir
+        & $gitExe clone --filter=blob:none @sourceOptions $repoUrl $srcDir
     }
     if ($LASTEXITCODE -ne 0) { Write-Fail "git clone failed" }
     Write-Ok "Cloned to $srcDir"
@@ -560,7 +541,7 @@ if ($Service) {
     # AND stdin isn't piped. [Environment]::UserInteractive is the
     # canonical PowerShell idiom for "is this a user session" (false for
     # services, scheduled tasks, etc); we additionally guard against the
-    # `irm | iex` case where stdin is redirected.
+    # Non-interactive case with redirected input.
     $isInteractive = [Environment]::UserInteractive `
         -and -not [System.Console]::IsInputRedirected
     if ($isInteractive) {
@@ -623,5 +604,5 @@ if ($shouldInstallService) {
     Write-Host "           powershell -File `"$serviceScript`" uninstall    (remove)"
 }
 Write-Host ""
-Write-Host "  Docs:    https://codeWithNitish01.github.io/Astral/"
+Write-Host "  Docs:    https://github.com/Futuxe/astral-cdi/tree/astral-edition#installation"
 Write-Host ""
