@@ -9,8 +9,8 @@ Run:  .venv\\Scripts\\pythonw.exe -m astral.astral_desktop   (Windows)
 Privacy by design:
 - The tray uses local Whisper. Each command must begin with Astral.
   It sends only the resulting command text to the local assistant server.
-- "Private voice" in the tray speaks with the offline Windows voice, so reply
-  text isn't sent to Microsoft's online neural voice either.
+- Voice and speed defaults to the offline English pack. Installed Windows
+  voices and explicitly enabled online speech are separate choices.
 - The mic pauses while the HUD page is listening (no double answers), and
   "Listening" in the tray turns it off completely.
 """
@@ -38,7 +38,7 @@ import httpx
 import numpy as np
 
 from astral.voice_gate import PendingAnswer, short_reply
-from astral import first_run, voice_id
+from astral import first_run, voice_id, tray_voice
 from astral.core.paths import get_config_dir
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -500,6 +500,7 @@ class Mouth:
         self.last_spoke = 0.0
         self.said: collections.deque = collections.deque(maxlen=8)  # (time, sentence)
         self._sapi = None
+        self._sapi_choice = None
         from astral import astral_voice
 
         astral_voice.warm()  # so the first reply isn't held up by scipy's import
@@ -554,8 +555,12 @@ class Mouth:
             return
         import comtypes.client
 
-        if self._sapi is None:
+        choice = tray_voice.selected(self.s)
+        if self._sapi is None or self._sapi_choice != choice:
             self._sapi = comtypes.client.CreateObject("SAPI.SpVoice")
+            tray_voice.set_speaker_voice(self._sapi, choice)
+            self._sapi_choice = choice
+        self._sapi.Rate = (tray_voice.speed(self.s) - 100) // 10
         self._sapi.Speak(text, 1)  # async
         while gen == self.gen and not self._sapi.WaitUntilDone(100):
             pass
@@ -567,13 +572,14 @@ class Mouth:
                 continue
             self.synthesizing = True
             audio = None
-            if self.s["private_voice"]:
+            choice = tray_voice.selected(self.s)
+            if choice in tray_voice.PACK:
                 try:
                     from astral.local_voice import render
-                    audio = render(text)
+                    audio = render(text, voice=choice, speed=tray_voice.speed(self.s) / 100)
                 except Exception:
                     log.warning("Local neural voice unavailable, using Windows speech", exc_info=True)
-            elif os.environ.get("ASTRAL_ONLINE_VOICE") == "1":
+            elif choice == "edge":
                 try:
                     audio = self._edge(text)
                 except Exception as exc:
@@ -1549,11 +1555,7 @@ class AstralApp:
                 self._toggle("listening"),
                 checked=lambda _i: self.s["listening"],
             ),
-            Item(
-                "Use the offline voice pack",
-                self._toggle("private_voice"),
-                checked=lambda _i: self.s["private_voice"],
-            ),
+            Item("Voice and speed", tray_voice.menu(pystray, self.s, save_settings, self.mouth, IS_WIN)),
             Item(
                 lambda _i: f"Brain: {self.MODES.get(self.mode, 'checking…')}",
                 lambda *_: None,
@@ -1577,9 +1579,9 @@ class AstralApp:
             ),
             pystray.Menu.SEPARATOR,
             Item(
-                "Support Astral",
+                "OpenUltron on GitHub (upstream)",
                 lambda *_: webbrowser.open(
-                    "https://github.com/codeWithNitish01/OpenUltron#support-astral"
+                    "https://github.com/codeWithNitish01/OpenUltron"
                 ),
             ),
             Item("Quit Astral", self.quit),

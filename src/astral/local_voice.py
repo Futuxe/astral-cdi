@@ -55,12 +55,13 @@ def _load():
     return Kokoro(*(str(DIR/name) for name in FILES))
 
 
-def render(text: str):
+def render(text: str, *, voice: str = "bm_george", speed: float = 1.0):
     with LOCK:
         engine = _load()
         if engine is None:
             return None
-        return engine.create(text, voice="bm_george", lang="en-gb", speed=1.0)
+        language = "en-us" if voice.startswith("a") else "en-gb"
+        return engine.create(text, voice=voice, lang=language, speed=speed)
 
 
 if __name__ == "__main__":

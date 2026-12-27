@@ -47,6 +47,10 @@ The pairing QR code contains a secret. Keep it private. A paired phone can send 
 
 ## Voice pack
 
+Right-click the Windows tray icon and choose **Voice and speed**. Pick one of eight English voices in **Offline voice pack**, select a speed and use **Preview voice**. Preview waits until Astral has finished speaking and any confirmation has closed. These controls affect the Windows tray. The dashboard and phones have separate speech settings.
+
+If your own voice is installed as a Windows SAPI 5 voice, restart Astral and select its name in the same menu. A WAV recording or an MP3 sample alone cannot speak new sentences. Windows voices use the speech engine you install. Check whether it needs a network connection. Switching to an installed voice in the tray never selects Edge. The optional Edge voice sends text to Microsoft and only appears when you explicitly set `ASTRAL_ONLINE_VOICE=1`.
+
 [George](https://huggingface.co/hexgrad/Kokoro-82M) is an English voice for Kokoro. Setup downloads the [quantized ONNX model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) into your home directory under `.astral/voices/george`. Each download is checked against its expected SHA-256 digest. The voice sample is `Astral-voice.wav`. If the download fails, the tray uses Windows speech. Re-run setup to retry. The tray uses the local voice by default. Offline speech recognition and synthesis do not make a cloud AI provider local.
 
 ## Source and notices
