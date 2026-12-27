@@ -5,10 +5,10 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: '13ed9599c5b4438dcdc95f43763f1123fa6a761c'
+  SOURCE: '66dbd522bc7e61a9fd308d7816d41d963b04ad9a'
 jobs:
   interface:
-    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]')"
+    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]') && !contains(github.event.head_commit.message, '[voice-check]')"
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -28,7 +28,7 @@ jobs:
           npm run build
           npx --no-install vitest run
   android:
-    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]')"
+    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]') && !contains(github.event.head_commit.message, '[voice-check]')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -131,9 +131,36 @@ jobs:
           .venv\Scripts\python.exe -IB scripts/check_prompts.py
       - name: Check desktop controls, Pilot, recognition and server behavior
         run: |
-          .venv\Scripts\python.exe -m pytest -q tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py tests/cli/test_doctor_astral.py tests/cli/test_doctor_cmd.py tests/test_desktop_ollama_autostart.py tests/test_desktop_startup.py tests/test_desktop_tray_mode.py tests/test_desktop_risky_keys.py tests/test_desktop_typing_pace.py tests/test_pilot_esc.py tests/test_pc_open_app.py tests/test_brain_providers.py tests/server/test_brain_error_reporting.py tests/server/test_brain_mode.py tests/server/test_heard_file_names.py tests/server/test_redaction.py tests/server/test_astral_double_answer.py tests/test_vision_mode.py
+          .venv\Scripts\python.exe -m pytest -q tests/test_tray_voice.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py tests/cli/test_doctor_astral.py tests/cli/test_doctor_cmd.py tests/test_desktop_ollama_autostart.py tests/test_desktop_startup.py tests/test_desktop_tray_mode.py tests/test_desktop_risky_keys.py tests/test_desktop_typing_pace.py tests/test_pilot_esc.py tests/test_pc_open_app.py tests/test_brain_providers.py tests/server/test_brain_error_reporting.py tests/server/test_brain_mode.py tests/server/test_heard_file_names.py tests/server/test_redaction.py tests/server/test_astral_double_answer.py tests/test_vision_mode.py
+      - name: Synthesize and validate the eight offline English voices
+        if: "contains(github.event.head_commit.message, '[voice-check]')"
+        run: |
+          .venv\Scripts\python.exe -m astral.local_voice
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          from astral import local_voice, tray_voice
+          from pathlib import Path
+          import numpy as np
+          import soundfile as sf
+
+          out = Path("voice-samples")
+          out.mkdir(exist_ok=True)
+          for key, name in tray_voice.PACK.items():
+              audio, sr = local_voice.render("Good morning. Astral is online. Your briefing is ready.", voice=key)
+              assert len(audio) > sr and np.isfinite(audio).all() and np.max(np.abs(audio)) > 0.01, key
+              sf.write(out / (name + ".wav"), audio, sr)
+              print(name, sr, "Hz", round(len(audio)/sr, 1), "seconds")
+          '@ | .venv\Scripts\python.exe -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v6
+        if: "contains(github.event.head_commit.message, '[voice-check]')"
+        with:
+          name: Astral-English-voice-samples
+          path: voice-samples/*.wav
+          if-no-files-found: error
+          retention-days: 30
   portable:
-    if: "!contains(github.event.head_commit.message, '[setup-check]')"
+    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[voice-check]')"
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -159,7 +186,7 @@ jobs:
           print("Companion API and permission checks passed")
           PY
   setup:
-    if: "!contains(github.event.head_commit.message, '[iphone-check]')"
+    if: "!contains(github.event.head_commit.message, '[iphone-check]') && !contains(github.event.head_commit.message, '[voice-check]')"
     runs-on: windows-latest
     timeout-minutes: 8
     steps:
