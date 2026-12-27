@@ -52,8 +52,12 @@ struct Routine: Codable, Equatable, Identifiable {
         guard q == "when i say" || q.hasPrefix(prefix) else { return nil }
         guard q.count <= 200 else { return .invalid }
         let rest = String(q.dropFirst(prefix.count))
-        guard let divider = rest.range(of: #"(?:\s*[,.:;]\s*(?:tell me |read |check )?|\s+(?:tell me |read |check ))"#, options: .regularExpression)
-        else { return .invalid }
+        // "Check" can be the last word of the trigger in "quick check tell me the time".
+        let pause = rest.range(of: #"\s*[,.:;]\s*(?:tell me |read |check )?"#, options: .regularExpression)
+        let instruction = rest.range(of: #"\s+(?:tell me |read )"#, options: .regularExpression)
+        let check = rest.range(of: " check ", options: .backwards)
+        let boundary = [pause, instruction].compactMap { $0 }.min { $0.lowerBound < $1.lowerBound }
+        guard let divider = boundary ?? check else { return .invalid }
         let phrase = normalize(String(rest[..<divider.lowerBound]))
         guard valid(phrase) else { return .invalid }
         let requested = String(rest[divider.upperBound...])
