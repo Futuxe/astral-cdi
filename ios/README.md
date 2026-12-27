@@ -14,3 +14,17 @@ Time, date and battery work locally. Other unpaired questions use Apple's on-dev
 ## Paired PC
 
 In Settings, **PC status and activity** shows CPU, RAM, uptime, model and the five most recent actions. A GPU meter appears when the PC reports one. **Recent PC chat** reads up to 30 entries saved in the desktop history, newest first. Tap Refresh for a new snapshot. The views fetch only when opened or refreshed. They do not import the desktop history into your active conversation or copy AI keys.
+
+## Voice and routines
+
+Tap the sliders, then **Voice and speed** to preview an English system voice. Change the speed from 75% to 125% or restore the default UK voice. Preview plays a sample even if replies are muted. The Windows voice pack is separate.
+
+With the mic on, say **Astral, morning briefing** to hear the date, time and battery level. To teach your own phrase, try these in order.
+
+1. “Astral, when I say quick check, tell me the time and battery.”
+2. “Astral, quick check.”
+3. “Astral, list my routines.”
+
+You can also type these phrases. Open **Settings → Routines** to create, edit, reorder or remove routines. The first is pinned to the home screen. Tap each check in the order you want to hear it. Up to 24 phrases are saved locally, independently of chat history. Time, date and battery work offline. Adding **PC status** reads a snapshot from your paired PC and reports CPU, memory and available GPU usage. A disconnected PC does not interrupt the remaining checks. Routines cannot run arbitrary commands.
+
+To run the portable Swift tests from the ios directory, use `swiftc Astral/Commands.swift Astral/Routines.swift Tests.swift -o /tmp/astral-tests && /tmp/astral-tests`.

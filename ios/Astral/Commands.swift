@@ -16,15 +16,19 @@ struct WakeGate {
 
     mutating func parse(_ raw: String, handsFree: Bool, now: TimeInterval) -> Command? {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let short = text.lowercased().trimmingCharacters(in: .punctuationCharacters)
-        if let id = ticket, now < until, ["yes", "yes please", "no", "cancel"].contains(short) {
-            arm(nil, now: now)
-            return Command(text: short.hasPrefix("yes") ? "yes" : "no", ticket: id)
-        }
         let prefix = #"(?i)^[\s,.:;!?“"‘'—-]*(?:(?:hey|hi|okay|ok)[\s,.:;!?—-]+)?astral(?=$|[\s,.:;!?“”"'’—-])[\s,.:;!?“”"'’—-]*"#
         let match = text.range(of: prefix, options: .regularExpression)
-        if handsFree && match == nil { return nil }
         let command = match.map { String(text[$0.upperBound...]) } ?? text
+        let short = command.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines))
+        if ["yes", "yes please", "no", "cancel"].contains(short) {
+            if let id = ticket, now < until {
+                arm(nil, now: now)
+                return Command(text: short.hasPrefix("yes") ? "yes" : "no", ticket: id)
+            }
+            // A late answer must never become a standalone action on the PC.
+            if ticket != nil || handsFree { return nil }
+        }
+        if handsFree && match == nil { return nil }
         guard !command.isEmpty else { return nil }
         arm(nil, now: now)
         return Command(text: command)

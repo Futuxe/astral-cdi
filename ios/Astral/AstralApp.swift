@@ -76,12 +76,18 @@ struct Console: View {
                             Button("Yes") { assistant.submit("yes") }
                         }.buttonStyle(.bordered).tint(ice)
                     } else if assistant.lastCommand.isEmpty {
-                        HStack {
-                            ForEach(["Time", "Date", "Battery"], id: \.self) { item in
-                                Button(item) { assistant.submit(item) }
-                                    .buttonStyle(.bordered).tint(ice)
+                        VStack(spacing: 10) {
+                            HStack {
+                                ForEach(["Time", "Date", "Battery"], id: \.self) { item in
+                                    Button(item) { assistant.submit(item) }
+                                }
                             }
-                        }
+                            if let first = assistant.routines.first {
+                                Button { assistant.submit(first.phrase) } label: {
+                                    Label(first.phrase.capitalized, systemImage: "waveform.path")
+                                }
+                            }
+                        }.buttonStyle(.bordered).tint(ice).disabled(assistant.authorizing)
                     }
                 }.frame(maxWidth: .infinity).padding(.vertical, 16)
             }.scrollDismissesKeyboard(.interactively)
@@ -200,6 +206,12 @@ struct Preferences: View {
             Form {
                 Section("Voice") {
                     Toggle("Speak replies", isOn: $assistant.speak)
+                    NavigationLink { VoiceSettings(assistant: assistant) } label: {
+                        Label("Voice and speed", systemImage: "speaker.wave.2")
+                    }
+                    NavigationLink { RoutineList(assistant: assistant) } label: {
+                        Label("Routines", systemImage: "list.bullet.rectangle")
+                    }
                     Text("Tap the orb and say “Astral, what time is it?” Voice recognition runs on this phone while Astral is open. Tap again to mute.").font(.footnote)
                 }
                 Section("Astral PC") {
@@ -426,5 +438,150 @@ private struct RecentChat: View {
                 entries = latest
             } catch { if !Task.isCancelled { problem = error.localizedDescription } }
         }
+    }
+}
+
+private struct VoiceSettings: View {
+    @ObservedObject var assistant: Assistant
+    @State private var choices: [AVSpeechSynthesisVoice] = []
+
+    var body: some View {
+        Form {
+            Section("Spoken replies") {
+                Picker("English voice", selection: $assistant.voiceID) {
+                    Text("Default (UK)").tag("")
+                    ForEach(choices, id: \.identifier) { voice in
+                        Text("\(voice.name) · \(voice.language)").tag(voice.identifier)
+                    }
+                    if !assistant.voiceID.isEmpty && !choices.contains(where: { $0.identifier == assistant.voiceID }) {
+                        Text("Unavailable · using default").tag(assistant.voiceID)
+                    }
+                }
+                LabeledContent("Speed", value: assistant.speed.formatted(.percent.precision(.fractionLength(0))))
+                Slider(value: $assistant.speed, in: 0.75...1.25, step: 0.05)
+                    .accessibilityLabel("Speaking speed").tint(ice)
+                Button {
+                    if assistant.talking { assistant.stop() } else { assistant.previewVoice() }
+                } label: {
+                    Label(assistant.talking ? "Stop preview" : "Preview voice",
+                          systemImage: assistant.talking ? "stop.fill" : "play.fill")
+                }
+                Button("Restore defaults") {
+                    assistant.stop()
+                    assistant.voiceID = ""
+                    assistant.speed = 1
+                }
+            }
+            Text("Choose from the English voices available on this iPhone. A preview plays even when spoken replies are muted.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }.navigationTitle("Voice and speed")
+            .onAppear {
+                choices = AVSpeechSynthesisVoice.speechVoices()
+                    .filter { $0.language.hasPrefix("en-") && !$0.voiceTraits.contains(.isPersonalVoice) }
+                    .sorted { ($0.language, $0.name) < ($1.language, $1.name) }
+            }
+            .onDisappear { assistant.stop() }
+    }
+}
+
+private struct RoutineList: View {
+    @ObservedObject var assistant: Assistant
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(assistant.routines) { routine in
+                    NavigationLink {
+                        RoutineEditor(assistant: assistant, original: routine)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(routine.phrase.capitalized)
+                            Text(routine.checks.map { $0.rawValue }.joined(separator: " → "))
+                                .font(.caption).foregroundStyle(ice)
+                        }
+                    }
+                }
+                .onDelete { assistant.routines.remove(atOffsets: $0) }
+                .onMove { assistant.routines.move(fromOffsets: $0, toOffset: $1) }
+                NavigationLink {
+                    RoutineEditor(assistant: assistant, original: nil)
+                } label: {
+                    Label("New routine", systemImage: "plus.circle").foregroundStyle(ice)
+                }.disabled(assistant.routines.count >= Routine.limit)
+            } footer: {
+                Text("The first routine appears on the home screen. Tap to edit, swipe to delete or use Edit to reorder.")
+            }
+            Section("Teach by voice") {
+                Text("“Astral, when I say quick check, tell me the time and battery.”")
+                Text("Then say “Astral, quick check.” Routines stay on this phone. Only PC status needs a paired computer.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }.navigationTitle("Routines").toolbar { EditButton() }
+    }
+}
+
+private struct RoutineEditor: View {
+    @ObservedObject var assistant: Assistant
+    let original: Routine?
+    @Environment(\.dismiss) private var dismiss
+    @State private var phrase: String
+    @State private var steps: [Check]
+
+    init(assistant: Assistant, original: Routine?) {
+        self.assistant = assistant
+        self.original = original
+        _phrase = State(initialValue: original?.phrase ?? "")
+        _steps = State(initialValue: original?.checks ?? [])
+    }
+
+    private var name: String { Routine.normalize(phrase) }
+    private var duplicate: Bool {
+        assistant.routines.contains { $0.phrase == name && $0.id != original?.id }
+    }
+
+    var body: some View {
+        Form {
+            Section("After you say Astral") {
+                TextField("Quick check", text: $phrase).autocorrectionDisabled()
+                if duplicate {
+                    Text("This phrase is already in use.").foregroundStyle(.orange)
+                } else if !phrase.isEmpty && !Routine.valid(name) {
+                    Text("Use up to 40 letters, numbers or spaces. Leave out Astral and built-in commands.")
+                        .font(.footnote).foregroundStyle(.orange)
+                }
+            }
+            Section {
+                ForEach(Check.allCases, id: \.self) { item in
+                    Button {
+                        if let index = steps.firstIndex(of: item) { steps.remove(at: index) }
+                        else { steps.append(item) }
+                    } label: {
+                        HStack {
+                            Text(item == .computer ? item.rawValue : item.rawValue.capitalized)
+                            Spacer()
+                            if let index = steps.firstIndex(of: item) {
+                                Text("\(index + 1)").bold().foregroundStyle(ice)
+                                    .accessibilityLabel("Step \(index + 1)")
+                            } else { Image(systemName: "plus").foregroundStyle(.secondary) }
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            } header: {
+                Text("Tap checks in the order you want")
+            } footer: {
+                Text("Tap again to remove a check. PC status reads CPU, memory and GPU usage from your paired PC.")
+            }
+        }.navigationTitle(original == nil ? "New routine" : "Edit routine")
+            .toolbar {
+                Button("Save") {
+                    let updated = Routine(phrase: name, checks: steps)
+                    if let original, let index = assistant.routines.firstIndex(of: original) {
+                        assistant.routines[index] = updated
+                    } else if original == nil && assistant.routines.count < Routine.limit {
+                        assistant.routines.append(updated)
+                    }
+                    dismiss()
+                }.disabled(!Routine.valid(name) || duplicate || steps.isEmpty)
+            }
     }
 }

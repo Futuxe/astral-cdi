@@ -8,7 +8,7 @@ import FoundationModels
 @MainActor
 final class Assistant: ObservableObject {
     @Published var link = Vault.read()
-    @Published var output = "Ask for the time, today’s date or a battery check."
+    @Published var output = "Try “Astral, morning briefing” or ask for the time."
     @Published var lastCommand = ""
     @Published var enabled = false
     @Published var listening = false
@@ -21,6 +21,16 @@ final class Assistant: ObservableObject {
             UserDefaults.standard.set(speak, forKey: "speak")
             if !speak && talking { speaker.stopSpeaking(at: .immediate) }
         }
+    }
+
+    @Published var routines = Routine.load() {
+        didSet { Routine.save(routines) }
+    }
+    @Published var voiceID = UserDefaults.standard.string(forKey: "astral.voice") ?? "" {
+        didSet { UserDefaults.standard.set(voiceID, forKey: "astral.voice") }
+    }
+    @Published var speed = UserDefaults.standard.object(forKey: "astral.speed") as? Double ?? 1 {
+        didSet { UserDefaults.standard.set(speed, forKey: "astral.speed") }
     }
 
     private var gate = WakeGate()
@@ -81,12 +91,18 @@ final class Assistant: ObservableObject {
         authorizing = true
         job = Task {
             let mic = await AVAudioApplication.requestRecordPermission()
+            guard !Task.isCancelled else { return }
+            guard mic else {
+                authorizing = false
+                output = "Enable Microphone in Settings, or type below."
+                return
+            }
             let status = await withCheckedContinuation { continuation in
                 SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
             }
             guard !Task.isCancelled else { return }
             authorizing = false
-            guard mic && status == .authorized else {
+            guard status == .authorized else {
                 output = "Enable Microphone and Speech Recognition in Settings, or type below."
                 return
             }
@@ -145,7 +161,7 @@ final class Assistant: ObservableObject {
             let buffer = SFSpeechAudioBufferRecognitionRequest()
             buffer.requiresOnDeviceRecognition = true
             buffer.shouldReportPartialResults = true
-            buffer.contextualStrings = ["Astral", "Hey Astral"]
+            buffer.contextualStrings = ["Astral", "Hey Astral"] + routines.map { "Astral " + $0.phrase }
             request = buffer
             let token = epoch
             recognition = recognizer.recognitionTask(with: buffer) { [weak self] result, error in
@@ -208,23 +224,8 @@ final class Assistant: ObservableObject {
                 guard !Task.isCancelled else { return }
                 output = reply.text
                 busy = false
-                if speak {
-                    talking = true
-                    let audioSession = AVAudioSession.sharedInstance()
-                    try? audioSession.setCategory(.playback, mode: .spokenAudio)
-                    try? audioSession.setActive(true)
-                    audioActive = true
-                    let words = AVSpeechUtterance(string: reply.text)
-                    words.voice = AVSpeechSynthesisVoice(language: "en-GB")
-                    words.rate = 0.49
-                    speaker.speak(words)
-                    try? await Task.sleep(for: .milliseconds(240))
-                    while speaker.isSpeaking && !Task.isCancelled {
-                        try? await Task.sleep(for: .milliseconds(120))
-                    }
-                    guard !Task.isCancelled else { return }
-                    talking = false
-                }
+                if speak { await play(reply.text) }
+                guard !Task.isCancelled else { return }
                 if let ticket = reply.confirmation {
                     gate.arm(ticket, now: now)
                     confirming = true
@@ -242,24 +243,86 @@ final class Assistant: ObservableObject {
         }
     }
 
-    private func answer(_ command: Command, spoken: Bool) async throws -> Reply {
-        let q = command.text.lowercased().trimmingCharacters(in: .punctuationCharacters)
-        switch q {
-        case "time", "what time is it", "what's the time", "tell me the time":
-            return Reply(text: Date.now.formatted(date: .omitted, time: .shortened))
-        case "date", "today", "what day is it", "what's the date", "today's date":
-            return Reply(text: Date.now.formatted(date: .complete, time: .omitted))
-        case "battery", "battery level", "check battery", "battery check":
+    private func play(_ text: String) async {
+        guard !Task.isCancelled else { return }
+        talking = true
+        let audioSession = AVAudioSession.sharedInstance()
+        try? audioSession.setCategory(.playback, mode: .spokenAudio)
+        try? audioSession.setActive(true)
+        audioActive = true
+        let words = AVSpeechUtterance(string: text)
+        let selected = voiceID.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: voiceID)
+        words.voice = selected ?? AVSpeechSynthesisVoice(language: "en-GB")
+        words.rate = 0.49 * Float(min(1.25, max(0.75, speed)))
+        speaker.speak(words)
+        try? await Task.sleep(for: .milliseconds(240))
+        while speaker.isSpeaking && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+        guard !Task.isCancelled else { return }
+        talking = false
+    }
+
+    func previewVoice() {
+        guard !talking, !busy, !authorizing, !enabled else { return }
+        job?.cancel()
+        job = Task {
+            await play("This is Astral. Your morning briefing is ready.")
+            if !Task.isCancelled { endCapture() }
+        }
+    }
+
+    private func read(_ check: Check) async -> String {
+        switch check {
+        case .time: return Date.now.formatted(date: .omitted, time: .shortened)
+        case .date: return Date.now.formatted(date: .complete, time: .omitted)
+        case .battery:
             let device = UIDevice.current
             let wasMonitoring = device.isBatteryMonitoringEnabled
             device.isBatteryMonitoringEnabled = true
             defer { device.isBatteryMonitoringEnabled = wasMonitoring }
             let percent = device.batteryLevel
-            return Reply(text: percent < 0 ? "Battery level unavailable." : "Your battery is at \(Int((percent*100).rounded())) percent.")
+            return percent < 0 ? "Battery level unavailable." : "Your battery is at \(Int((percent*100).rounded())) percent."
+        case .computer:
+            guard let link else { return "Pair your PC in Astral settings to check its status." }
+            do { return try await link.snapshot().spokenSummary }
+            catch { return "PC status is unavailable." }
+        }
+    }
+
+    private func answer(_ command: Command, spoken: Bool) async throws -> Reply {
+        let q = Routine.normalize(command.text)
+        switch q {
         case "stop listening", "mute microphone":
             enabled = false
             return Reply(text: "Microphone off.")
+        case "list my routines", "list routines", "my routines":
+            let names = routines.map { $0.phrase }.joined(separator: ", ")
+            return Reply(text: names.isEmpty ? "No saved routines." : "Your routines are \(names).")
         default: break
+        }
+        if let check = Check(phrase: q) { return Reply(text: await read(check)) }
+        if let teaching = Routine.teaching(q) {
+            guard case .save(let entry) = teaching else {
+                return Reply(text: "Try “When I say quick check, tell me the time and battery.” You can also include date or PC status.")
+            }
+            guard !routines.contains(where: { $0.id == entry.id }) else {
+                return Reply(text: "That phrase is already saved. You can edit it in Routines.")
+            }
+            guard routines.count < Routine.limit else {
+                return Reply(text: "Remove a routine in Settings before adding another.")
+            }
+            routines.append(entry)
+            let steps = entry.checks.map { $0.rawValue }.joined(separator: ", ")
+            return Reply(text: "Saved “\(entry.phrase)” for \(steps).")
+        }
+        if let entry = routines.first(where: { $0.phrase == q }) {
+            var results = [String]()
+            for check in entry.checks {
+                try Task.checkCancellation()
+                results.append(await read(check))
+            }
+            return Reply(text: results.joined(separator: "\n"))
         }
         if let link {
             let messages = turns.suffix(8) + [Turn(role: "user", content: command.text)]
@@ -310,9 +373,33 @@ final class Assistant: ObservableObject {
             note("Unexpected response for test request: \(lastCommand) / \(output)")
             return
         }
+        let savedTime = output
+        let savedRoutines = routines
+        defer { routines = savedRoutines }
+        routines = []
+        func issue(_ text: String) async {
+            submit(text, spoken: true)
+            for _ in 0..<100 {
+                if !busy || Task.isCancelled { return }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        await issue("Astral, when I say quick check, tell me the time and date.")
+        guard Routine.load() == [Routine(phrase: "quick check", checks: [.time, .date])] else {
+            note("Routine was not saved: \(output)")
+            return
+        }
+        await issue("quick check")
+        guard output.hasPrefix("Saved") else { note("Missing wake word was accepted"); return }
+        await issue("Hey Astral, quick check!")
+        guard !busy, output.split(separator: "\n").count == 2,
+              output.hasSuffix(Date.now.formatted(date: .complete, time: .omitted)) else {
+            note("Routine failed: \(output)")
+            return
+        }
         do {
-            try output.write(to: marker, atomically: true, encoding: .utf8)
-            note("Passed")
+            try savedTime.write(to: marker, atomically: true, encoding: .utf8)
+            note("Passed time, saved routine, wake gate and spoken routine execution")
         } catch { note(error.localizedDescription) }
     }
     #endif

@@ -8,7 +8,7 @@ Astral is a voice assistant for Windows with Android and iPhone apps. It builds 
 | --- | --- |
 | Windows | Ask by voice or text, open apps, read text on screen, use Pilot for desktop tasks, manage reminders, run a local model or connect an AI provider. |
 | Android | Use voice routines, taught tasks, instant phone commands, the camera, search, local memory and optional Pilot. Choose a separate AI key or a local Gemma download. Link a PC for its tools, voice and shared chat. |
-| iPhone | Ask for the time, date or battery on the phone, use supported Apple on-device models, or ask a paired PC. Scan the pairing code to view the PC’s resource meters, recent activity and chat. |
+| iPhone | Teach a spoken routine, choose an English voice and speed, use supported Apple on-device models, or ask a paired PC. Scan the pairing code to view the PC’s resource meters, recent activity and chat. |
 
 ## Installation
 
@@ -33,7 +33,7 @@ Open [the Xcode project](ios/README.md) and sign it with your Apple account. The
 
 - On Windows, run `"Start Astral.cmd" --shortcut` from the extracted folder to create shortcuts for your account. The tray can optionally start a locally installed Ollama. Run `.venv\Scripts\astral.exe doctor` from the assistant directory to check your model configuration.
 - On Android, try **When I say movie time, volume 40 and open Netflix**. Later, say **Movie time**. Use **List my routines** to review them.
-- On iPhone, use **PC status and activity** in Settings to see processor and memory use and recent actions. **Recent PC chat** loads up to 30 entries on request.
+- On iPhone, try **Astral, morning briefing** or **Astral, when I say quick check, tell me the time and battery**. Change the voice or edit routines in Settings. Use **PC status and activity** in Settings to see processor and memory use and recent actions. **Recent PC chat** loads up to 30 entries on request.
 
 ## Pair a phone
 
