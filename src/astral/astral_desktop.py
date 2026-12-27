@@ -596,7 +596,7 @@ class Mouth:
         if IS_WIN:
             import comtypes
 
-            comtypes.CoInitialize()
+            tray_voice.initialize_speech(comtypes)
         while True:
             gen, text, audio, ticket = self.ready.get()
             if gen != self.gen:

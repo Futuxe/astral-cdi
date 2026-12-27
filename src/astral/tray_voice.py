@@ -52,13 +52,25 @@ def tokens(speaker):
         yield catalog.Item(i)
 
 
+def initialize_speech(com) -> bool:
+    """Keep the caller's COM apartment and report whether we own an initialization."""
+    try:
+        com.CoInitializeEx()
+    except OSError as exc:
+        # RPC_E_CHANGED_MODE means this thread already initialized COM in another mode.
+        if getattr(exc, "winerror", None) != -2147417850:
+            raise
+        return False
+    return True
+
+
 def installed_voices() -> dict[str, str]:
     """Return labels and IDs, never COM objects, across the tray/audio thread boundary."""
     choices = {}
     try:
         import comtypes.client
 
-        comtypes.CoInitialize()
+        owned = initialize_speech(comtypes)
         try:
             speaker = comtypes.client.CreateObject("SAPI.SpVoice")
             choices = {
@@ -67,7 +79,8 @@ def installed_voices() -> dict[str, str]:
             }
             del speaker
         finally:
-            comtypes.CoUninitialize()
+            if owned:
+                comtypes.CoUninitialize()
     except Exception:
         log.warning("Windows speech voice enumeration unavailable", exc_info=True)
     return choices

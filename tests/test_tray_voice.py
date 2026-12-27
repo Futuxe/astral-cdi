@@ -62,6 +62,17 @@ class TrayVoiceTests(unittest.TestCase):
         tray_voice.set_speaker_voice(speaker, "system:installed")
         self.assertIs(speaker.Voice, token)
 
+    def test_existing_com_mode_is_preserved(self):
+        com = Mock()
+        self.assertTrue(tray_voice.initialize_speech(com))
+        existing = OSError("already initialized")
+        existing.winerror = -2147417850
+        com.CoInitializeEx.side_effect = existing
+        self.assertFalse(tray_voice.initialize_speech(com))
+        com.CoInitializeEx.side_effect = OSError("other failure")
+        with self.assertRaises(OSError):
+            tray_voice.initialize_speech(com)
+
     def test_pack_speeds_and_accents(self):
         with patch.object(local_voice, "_load") as load:
             for voice in tray_voice.PACK:
