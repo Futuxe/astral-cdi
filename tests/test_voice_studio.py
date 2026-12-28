@@ -216,8 +216,11 @@ class TestHandsFree(unittest.TestCase):
 
     def test_second_phrase_uses_only_one_window(self):
         self.mouth.window.open()
+        self.s["pause_s"] = 0.16
         loud = np.full((1280, 1), 6000, dtype=np.int16)
-        chunks = iter([loud] + [self.silent]*7 + [loud] + [self.silent]*7)
+        # Six silent frames close the wake burst, three more close a 160 ms
+        # pause. All of these buffered samples arrive on the same clock tick.
+        chunks = iter(([loud] + [self.silent] * 9) * 2)
         def read(_):
             result = next(chunks, None)
             if result is None:
@@ -228,12 +231,17 @@ class TestHandsFree(unittest.TestCase):
         stt, wake = Mock(), Mock()
         stt.transcribe.return_value = ([SimpleNamespace(text="what time is it")], None)
         wake.transcribe.return_value = ([SimpleNamespace(text="what time is it")], None)
-        with patch.dict(sys.modules, {"sounddevice": Mock()}), patch.object(self.desktop.voice_id, "is_owner", return_value=True):
+        clock = SimpleNamespace(time=lambda: 1000.0)
+        with patch.dict(sys.modules, {"sounddevice": Mock()}), \
+                patch.object(self.desktop, "time", clock), \
+                patch.object(self.desktop.voice_id, "is_owner", return_value=True):
             self.ears._loop(self.input, wake, stt)
         self.assertTrue(self.called.wait(1))
         self.app.brain.ask.assert_called_once_with("what time is it", ticket=None)
         self.assertFalse(self.mouth.window.active())
         self.assertEqual(wake.transcribe.call_count, 1)
+        self.assertEqual(stt.transcribe.call_count, 1)
+        self.assertEqual(len(stt.transcribe.call_args.args[0]), 10 * self.desktop.CHUNK)
 
     def test_recordings_are_never_used_for_confirmations_or_chat(self):
         audio = np.zeros(4000), 24000

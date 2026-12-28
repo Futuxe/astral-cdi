@@ -874,7 +874,8 @@ class Ears:
             level = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
             # Drain the microphone while talking. Never include a recording or its tail
             # in the pre-roll for the user's next request.
-            if mouth.speaking or time.time() - mouth.last_spoke < 0.6:
+            tail = 0.24 if mouth.window.active() or mouth.confirmation.peek() else 0.6
+            if mouth.speaking or time.time() - mouth.last_spoke < tail:
                 pre.clear()
                 self.app.set_state("speaking" if mouth.speaking else "hearing" if mouth.window.active()
                                    else "follow" if mouth.confirmation.peek() else "idle")
@@ -908,7 +909,7 @@ class Ears:
                 )
                 frames = [*pre, *frames]
                 pre.clear()
-                if mouth.speaking or time.time() - mouth.last_spoke <= 0.6:
+                if mouth.speaking or time.time() - mouth.last_spoke <= tail:
                     continue
                 heard = "" if following else self.burst_text(wake, audio)
                 prefix = _WAKE_PREFIX.match(heard)
@@ -931,20 +932,28 @@ class Ears:
 
     def _hear(self, stream, stt, frames, noise, ticket=None, *, following=False) -> None:
         s = self.app.s
-        start = last_voice = time.time()
+        # A buffered stream can drain much faster than wall time while Whisper
+        # catches up. Count samples so one request never absorbs a later burst.
+        captured = quiet = 0
+        pause = max(0, int(float(s["pause_s"]) * SR))
         voiced = bool(frames)
-        while time.time() - start < 20:
+        while captured < 20 * SR:
             if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
                 return
             chunk = stream.read(CHUNK)[0][:, 0]
+            if not len(chunk):
+                return
             frames.append(chunk)
+            captured += len(chunk)
             if float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2))) > max(
                 noise * 2.5, 400
             ):
-                last_voice, voiced = time.time(), True
-            if voiced and time.time() - last_voice > s["pause_s"]:
+                quiet, voiced = 0, True
+            else:
+                quiet += len(chunk)
+            if voiced and quiet > pause:
                 break
-            if not voiced and time.time() - start > 5:
+            if not voiced and captured >= 5 * SR:
                 self.app.set_state("idle")
                 return
         audio = np.concatenate(frames).astype(np.float32) / 32768.0
