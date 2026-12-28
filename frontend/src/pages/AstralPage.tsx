@@ -87,7 +87,7 @@ export type Settings = {
   ears: 'browser' | 'whisper'; // browser = Edge/Chrome cloud recognition, live + fast
   lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR';
   engine: 'astral' | 'edge' | 'browser' | 'kokoro';
-  voiceVersion: number;
+  voiceVersion?: number;
   browserVoice: string; // '' = best British voice available
   kokoroVoice: string;
   rate: number;

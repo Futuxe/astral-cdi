@@ -95,7 +95,9 @@ export function PhoneSettings(p: Props) {
   const version = p.updates.mine.split('-')[0];
   const found = p.updates.update?.version;
   const male = s.kokoroVoice[1] === 'm';
-  const voiceName = !p.linked || s.engine !== 'browser' ? (male ? 'Male' : 'Female') : 'Phone voice';
+  const voiceName = !p.linked ? (male ? 'Male' : 'Female') :
+    s.engine === 'edge' ? 'Edge (online)' : s.engine === 'browser' ? 'Phone voice' :
+    p.pcVoices.find(([id]) => id === s.kokoroVoice)?.[1] || 'PC voice';
 
   return (
     <aside ref={body} className="jv-drawer ps" role="dialog" aria-modal="true" aria-labelledby="ps-title">
@@ -162,7 +164,8 @@ export function PhoneSettings(p: Props) {
               <label>
                 Voice engine
                 <select value={s.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
-                  <option value="astral">Astral (deep, metallic)</option>
+                  <option value="astral">Astral voice pack (PC)</option>
+                  <option value="edge">Edge (online, metallic)</option>
                   <option value="browser">Phone voice (instant)</option>
                   <option value="kokoro">Kokoro (your PC, about 3 s per sentence)</option>
                 </select>
@@ -170,7 +173,7 @@ export function PhoneSettings(p: Props) {
             )}
             {!p.linked ? (
               <Pick name="Voice" now={male ? 'bm_george' : 'bf_emma'} from={[['bm_george', 'Male'], ['bf_emma', 'Female']]} onPick={(v) => update({ kokoroVoice: v })} />
-            ) : s.engine === 'browser' ? (
+            ) : s.engine === 'edge' ? null : s.engine === 'browser' ? (
               <label>
                 Voice
                 <select value={s.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
