@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: '3790b65f66c40ac404e4992da0b26c772b7329fd'
+  SOURCE: '6dcc0fb44ffc725be106e0402bea1dd50398649f'
 jobs:
   interface:
     if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]') && !contains(github.event.head_commit.message, '[voice-check]')"
