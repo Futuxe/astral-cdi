@@ -12,6 +12,7 @@ assert brain._instant("test", "what time is it")
 assert brain._YES.match("yes")
 assert brain._NO.match("no")
 mouth = Mock()
+mouth.confirmation = desktop.PendingAnswer()
 mouth.echo.return_value = False
 app = SimpleNamespace(s={"listening":True,"pause_s":0.0}, hud_listening=False,
                       mouth=mouth, set_state=Mock(), brain=Mock())
@@ -35,11 +36,14 @@ with patch.object(desktop, "owner_voice", return_value=True):
     heard("Astral, what time is it?")
     app.brain.ask.assert_called_once_with("what time is it?",ticket=None)
     app.brain.ask.reset_mock()
+    mouth.confirmation.arm("123")
     heard("yes, and start music", "123")
     app.brain.ask.assert_not_called()
     heard("yes", "123")
     app.brain.ask.assert_called_once_with("yes", ticket="123")
     app.brain.ask.reset_mock()
+    heard("yes", "123")
+    app.brain.ask.assert_not_called()
     app.s["listening"] = False
     heard("Astral, what's the date?")
     app.brain.ask.assert_not_called()

@@ -31,3 +31,33 @@ class PendingAnswer:
                 return False
             self._ticket = None
             return True
+
+
+class CommandWindow:
+    """One speech onset after the wake cue, independent of yes/no authorization."""
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        self._lock = Lock()
+        self._deadline = 0.0
+
+    def open(self):
+        with self._lock:
+            self._deadline = self._clock() + 6
+
+    def close(self):
+        with self._lock:
+            self._deadline = 0.0
+
+    def remaining(self):
+        with self._lock:
+            return max(0.0, self._deadline - self._clock())
+
+    def active(self):
+        return self.remaining() > 0
+
+    def take(self):
+        with self._lock:
+            valid = self._clock() < self._deadline
+            self._deadline = 0.0
+            return valid

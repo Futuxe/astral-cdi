@@ -31,20 +31,22 @@ import sys
 import threading
 import time
 import webbrowser
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
 import numpy as np
 
-from astral.voice_gate import PendingAnswer, short_reply
-from astral import first_run, voice_id, tray_voice
+from astral.voice_gate import CommandWindow, PendingAnswer, short_reply
+from astral import first_run, tray_voice, voice_clips, voice_id
 from astral.core.paths import get_config_dir
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME_DIR = get_config_dir()
 KEYS = HOME_DIR / "cloud-keys.env"
 SETTINGS = HOME_DIR / "desktop.json"
+CLIPS = HOME_DIR / "voices" / "cues"
 API = "http://127.0.0.1:8000"
 HUD_PORT = 5173  # ensure_services moves API/HUD to free ports if other apps hold these
 HUD = "http://localhost:5173/astral"  # vite binds IPv6 localhost; 127.0.0.1 gives a network error
@@ -64,6 +66,7 @@ log = logging.getLogger("astral.desktop")
 _DEFAULTS = {
     "listening": False,
     "private_voice": True,
+    "pause_after_wake": False,
     "ollama_autostart": False,
     "mic": "",
     "voice": "",  # "" = Astral voice
@@ -486,6 +489,16 @@ def is_barge_in(heard: str, said: list[str]) -> bool:
     return len(words) >= 3 and sum(w in spoken for w in words) < 0.3 * len(words)
 
 
+@dataclass(frozen=True)
+class Speech:
+    generation: int
+    text: str
+    ticket: str | None = None
+    cue: str | None = None
+    preview: dict | None = None
+    audio: tuple | None = None
+
+
 class Mouth:
     """Speaks sentences in order on its own thread; stop() cuts it off at once."""
 
@@ -494,6 +507,7 @@ class Mouth:
         self.q = queue.Queue()
         self.ready = queue.Queue()
         self.confirmation = PendingAnswer()
+        self.window = CommandWindow()
         self.synthesizing = False
         self.gen = 0
         self.busy = False
@@ -507,16 +521,24 @@ class Mouth:
         threading.Thread(target=self._synth, daemon=True, name="astral-voice").start()
         threading.Thread(target=self._loop, daemon=True, name="astral-mouth").start()
 
-    def say(self, text: str, ticket=None) -> None:
+    def say(self, text: str, ticket=None, *, cue=None) -> None:
         # A letter or digit in any script: Russian or Hindi replies were dropped (#160).
         if re.search(r"[^\W_]", text):
-            self.q.put((self.gen, text, ticket))
+            self.window.close()
+            self.q.put(Speech(self.gen, text, ticket, cue))
+
+    def preview(self, text: str, *, settings=None, audio=None) -> bool:
+        if self.speaking or self.confirmation.peek() or self.window.active():
+            return False
+        self.q.put(Speech(self.gen, text, preview=settings, audio=audio))
+        return True
 
     def stop(self) -> None:
         import sounddevice as sd
 
         self.gen += 1
         self.confirmation.arm(None)
+        self.window.close()
         sd.stop()
         if self._sapi is not None:
             try:
@@ -567,28 +589,42 @@ class Mouth:
 
     def _synth(self) -> None:
         while True:
-            gen, text, ticket = self.q.get()
-            if gen != self.gen:
+            speech = self.q.get()
+            if speech.generation != self.gen:
                 continue
             self.synthesizing = True
-            audio = None
-            choice = tray_voice.selected(self.s)
-            if choice in tray_voice.PACK:
-                try:
-                    from astral.local_voice import render
-                    audio = render(text, voice=choice, speed=tray_voice.speed(self.s) / 100)
-                except Exception:
-                    log.warning("Local neural voice unavailable, using Windows speech", exc_info=True)
-            elif choice == "edge":
-                try:
-                    audio = self._edge(text)
-                except Exception as exc:
-                    log.warning(
-                        "Online voice failed (%s); using the offline voice",
-                        type(exc).__name__,
-                    )
-            self.ready.put((gen, text, audio, ticket))
+            try:
+                audio = self._audio(speech)
+            except Exception:
+                log.warning("Speech synthesis failed, using system voice", exc_info=True)
+                audio = None
+            self.ready.put((speech, audio))
             self.synthesizing = False
+
+    def _audio(self, speech: Speech):
+        if speech.audio is not None:
+            return speech.audio
+        if speech.cue:
+            audio = voice_clips.load(CLIPS, speech.cue)
+            if audio is not None:
+                return audio
+        settings = speech.preview if speech.preview is not None else self.s
+        choice = tray_voice.selected(settings)
+        if choice == tray_voice.MIX or choice in tray_voice.PACK:
+            return tray_voice.synthesize(speech.text, settings)
+        if choice == "edge" and speech.preview is None:
+            return self._edge(speech.text)
+        return None
+
+    def _played(self, speech: Speech) -> None:
+        if speech.generation != self.gen or not self.s["listening"]:
+            return
+        if speech.ticket:
+            self.window.close()
+            self.confirmation.arm(speech.ticket)
+        elif (speech.cue == "ready" and self.s.get("pause_after_wake")
+              and not self.confirmation.peek() and self.ready.empty() and self.q.empty()):
+            self.window.open()
 
     def _loop(self) -> None:
         import sounddevice as sd
@@ -598,21 +634,24 @@ class Mouth:
 
             tray_voice.initialize_speech(comtypes)
         while True:
-            gen, text, audio, ticket = self.ready.get()
+            speech, audio = self.ready.get()
+            gen, text = speech.generation, speech.text
             if gen != self.gen:
                 continue
             self.busy = True
+            self.window.close()
             self.said.append((time.time(), text))
             try:
                 if gen == self.gen:
                     if audio is not None:
                         with AUDIO_LOCK:
+                            if gen != self.gen:
+                                continue
                             sd.play(*audio)
                             sd.wait()
                     else:
                         self._local(text, gen)
-                    if ticket and gen == self.gen and self.s["listening"]:
-                        self.confirmation.arm(ticket)
+                    self._played(speech)
             except Exception:
                 log.warning("Speaking failed", exc_info=True)
             finally:
@@ -778,6 +817,7 @@ class Ears:
         wake = stt = None
         while True:
             self.restart.clear()
+            self.app.mouth.window.close()
             if not self.app.s["listening"] or self.app.hud_listening:
                 self.app.set_state("paused")
                 self.restart.wait(0.25)
@@ -832,12 +872,19 @@ class Ears:
             if not s["listening"] or self.app.hud_listening:
                 return
             level = float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
-            # While Astral talks (and for the room's echo just after) its own voice reaches the
-            # mic, so only a much louder voice counts.
-            echoing = mouth.speaking or time.time() - mouth.last_spoke < 0.6
-            loud = level > max(noise * (6 if echoing else 3), 500)
+            # Drain the microphone while talking. Never include a recording or its tail
+            # in the pre-roll for the user's next request.
+            if mouth.speaking or time.time() - mouth.last_spoke < 0.6:
+                pre.clear()
+                self.app.set_state("speaking" if mouth.speaking else "hearing" if mouth.window.active()
+                                   else "follow" if mouth.confirmation.peek() else "idle")
+                continue
+            loud = level > max(noise * 3, 500)
             if loud:
                 ticket = mouth.confirmation.peek()
+                # Consume the next speech onset once, before recognition. Never spend a
+                # pending confirmation on a general command or allow a cue to confirm it.
+                following = not ticket and mouth.window.take()
                 frames, quiet, peak = [chunk], 0, level
                 # Up to 1.6 s, or until 0.48 s of silence. Staying in needs a lower bar than
                 # getting in: a quiet laptop mic dips below the trigger level mid-word.
@@ -861,23 +908,28 @@ class Ears:
                 )
                 frames = [*pre, *frames]
                 pre.clear()
-                heard = self.burst_text(wake, audio)
-                answer = ticket if ticket and short_reply(heard) else None
-                if (not echoing and not mouth.speaking and time.time() - mouth.last_spoke > 0.6
-                        and (_WAKE_PREFIX.match(heard) or answer) and voice_id.is_owner(audio)):
-                    if answer and not mouth.confirmation.take(answer):
-                        continue
-                    mouth.stop()
+                if mouth.speaking or time.time() - mouth.last_spoke <= 0.6:
+                    continue
+                heard = "" if following else self.burst_text(wake, audio)
+                prefix = _WAKE_PREFIX.match(heard)
+                answer_text = heard[prefix.end():] if prefix else heard
+                answer = ticket if ticket and short_reply(answer_text) else None
+                if ((following or prefix or answer) and voice_id.is_owner(audio)
+                        and not mouth.speaking and not self.restart.is_set()
+                        and s["listening"] and not self.app.hud_listening):
+                    if not answer:
+                        mouth.stop()
                     self.app.set_state("hearing")
-                    self._hear(stream, stt, frames, noise, answer)
+                    self._hear(stream, stt, frames, noise, answer, following=following)
             else:
                 pre.append(chunk)
                 noise = noise * 0.98 + level * 0.02 if not mouth.speaking else noise
                 self.app.set_state(
-                    "speaking" if mouth.speaking else "follow" if mouth.confirmation.peek() else "idle"
+                    "speaking" if mouth.speaking else "follow" if mouth.confirmation.peek()
+                    else "hearing" if mouth.window.active() else "idle"
                 )
 
-    def _hear(self, stream, stt, frames, noise, ticket=None) -> None:
+    def _hear(self, stream, stt, frames, noise, ticket=None, *, following=False) -> None:
         s = self.app.s
         start = last_voice = time.time()
         voiced = bool(frames)
@@ -908,17 +960,28 @@ class Ears:
         text = " ".join(seg.text for seg in segs).strip()
         if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
             return
+        prefix = _WAKE_PREFIX.match(text)
+        if prefix:
+            text = text[prefix.end():].strip()
         if ticket:
             text = short_reply(text)
-        else:
-            prefix = _WAKE_PREFIX.match(text)
-            if not prefix:
+            if not text:
                 return
-            text = text[prefix.end():].strip()
-        if not text or _HALLUCINATION.match(text):
+        elif not prefix and not following:
+            return
+        elif short_reply(text):
+            # A command window is never an authorization window.
+            return
+        if (not text and not prefix) or _HALLUCINATION.match(text):
             return
         if not owner_voice(audio):
             log.info("Ignored: not the owner's voice")
+            return
+        if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
+            return
+        if not text:
+            if prefix and not following and s.get("pause_after_wake") and not self.app.mouth.speaking:
+                self.app.mouth.say("I'm listening.", cue="ready")
             return
         if _LEARN.search(text):
             open_hud()
@@ -930,6 +993,8 @@ class Ears:
             self.app.conversing = False
             return
         if self.restart.is_set() or not s["listening"] or self.app.hud_listening:
+            return
+        if ticket and not self.app.mouth.confirmation.take(ticket):
             return
         threading.Thread(target=self.app.brain.ask, args=(text,), kwargs={"ticket":ticket}, daemon=True).start()
 
@@ -1213,10 +1278,11 @@ class Widget:
         # "ASTRAL" under the orb — shadow first for legibility on any wallpaper.
         font = widget_label_font(self.SIZE)
         ty = self.SIZE + self.LABEL_H // 2
-        self.canvas.create_text(
+        self.label_text = "ASTRAL"
+        self.label_shadow = self.canvas.create_text(
             self.SIZE // 2 + 1, ty + 1, text="ASTRAL", fill="#1a0202", font=font
         )
-        self.canvas.create_text(
+        self.label = self.canvas.create_text(
             self.SIZE // 2, ty, text="ASTRAL", fill="#ff3b2e", font=font
         )
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
@@ -1337,6 +1403,14 @@ class Widget:
         if self.app.done:
             self.root.destroy()
             return
+        if self.app.open_studio.is_set():
+            self.app.open_studio.clear()
+            try:
+                from astral.voice_studio import show
+                show(self.root, self.app, CLIPS, save_settings)
+            except Exception:
+                log.exception("Unable to open Voice Studio")
+                self.app.notify("Could not open Voice Studio. Check desktop.log.")
         if IS_WIN:
             self._pill_frame()
         state = self.app.state or "starting"
@@ -1345,6 +1419,12 @@ class Widget:
             (self.win.deiconify if visible else self.win.withdraw)()
             self.shown = visible
         if visible:
+            remaining = self.app.mouth.window.remaining()
+            label = f"ASK {int(remaining + 0.999)}s" if remaining else "ASTRAL"
+            if self.label_text != label:
+                self.label_text = label
+                self.canvas.itemconfigure(self.label_shadow, text=label)
+                self.canvas.itemconfigure(self.label, text=label, fill="#57e5f5" if remaining else "#ff3b2e")
             self.win.attributes("-topmost", True, "-alpha", self.ALPHA[state])
             from PIL import ImageTk
 
@@ -1409,6 +1489,7 @@ class AstralApp:
         self.mouth = Mouth(self.s)
         self.brain = Brain(self.mouth)
         self.ears = Ears(self)
+        self.open_studio = threading.Event()
         self.hud_listening = False
         self.pilot = ""  # Pilot mode's status while it is on ("" = off)
         self.pilot_info = {"step": 0, "since": 0.0, "took": 0.0}
@@ -1465,7 +1546,12 @@ class AstralApp:
                 d = client.get(
                     f"{API}/v1/astral/events", params={"client": "desktop"}, timeout=5
                 ).json()
-                self.hud_listening = bool(d.get("hud_listening"))
+                listening = bool(d.get("hud_listening"))
+                if listening != self.hud_listening:
+                    self.hud_listening = listening
+                    self.ears.restart.set()
+                    self.mouth.window.close()
+                    self.mouth.confirmation.arm(None)
                 vision = bool(d.get("vision_on"))
                 float_hud(vision and bool(d.get("vision_mini")))
                 self.pilot = (
@@ -1555,6 +1641,7 @@ class AstralApp:
                 self._toggle("listening"),
                 checked=lambda _i: self.s["listening"],
             ),
+            Item("Voice Studio…", lambda *_: self.open_studio.set()),
             Item("Voice and speed", tray_voice.menu(pystray, self.s, save_settings, self.mouth, IS_WIN)),
             Item(
                 lambda _i: f"Brain: {self.MODES.get(self.mode, 'checking…')}",
@@ -1644,7 +1731,7 @@ class AstralApp:
         self.set_state("idle")
         threading.Thread(target=self._events, daemon=True, name="astral-events").start()
         threading.Thread(target=self.ears.run, daemon=True, name="astral-ears").start()
-        self.mouth.say("Astral online.")
+        self.mouth.say("Astral online.", cue="startup")
 
     def run(self) -> None:
         import pystray

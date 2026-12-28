@@ -2,7 +2,7 @@
 
 Based on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/223b9f9d847204fe0cfbde0d1422b995f5d6d9d3) at 223b9f9d847204fe0cfbde0d1422b995f5d6d9d3. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [Android credits](android/CREDITS.md).
 
-This edition uses its own profile, namespaces, installers, wake word, time-limited spoken confirmations, eight offline Windows voices, installed SAPI voice selection and fullscreen controls. It includes a separately developed SwiftUI iPhone app with editable routines and speech controls and adapts the Android app for Astral pairing and updates. The PC keeps provider credentials. New secrets stay in memory if Android secure storage is unavailable. Android standalone chats are separate from chats queued for a linked PC.
+This edition uses its own profile, namespaces, installers, wake word, time-limited spoken confirmations, eight offline Windows voices, custom mixes, optional wake cues, installed SAPI voice selection and fullscreen controls. It includes a separately developed SwiftUI iPhone app with editable routines and speech controls and adapts the Android app for Astral pairing and updates. The PC keeps provider credentials. New secrets stay in memory if Android secure storage is unavailable. Android standalone chats are separate from chats queued for a linked PC.
 
 The optional reconnaissance module, provider key export, full-access preset, hosted deployment configuration, upstream automation, promotional assets and bundled macOS executable are excluded. The list includes renamed or adapted files and additions.
 
@@ -74,8 +74,8 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `android/src-tauri/gen/android/gradle.properties`
 - `android/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar`
 - `android/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties`
-- `android/src-tauri/gen/android/gradlew`
 - `android/src-tauri/gen/android/gradlew.bat`
+- `android/src-tauri/gen/android/gradlew`
 - `android/src-tauri/gen/android/settings.gradle`
 - `android/src-tauri/icons/icon.png`
 - `android/src-tauri/src/lib.rs`
@@ -92,10 +92,10 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `configs/astral/examples/spec-search-quickstart.toml`
 - `configs/astral/prompts/personas/astral.md`
 - `configs/astral/prompts/personas/neutral.md`
-- `deploy/docker/Dockerfile`
-- `deploy/docker/Dockerfile.gpu`
 - `deploy/docker/Dockerfile.gpu.rocm`
+- `deploy/docker/Dockerfile.gpu`
 - `deploy/docker/Dockerfile.sandbox`
+- `deploy/docker/Dockerfile`
 - `deploy/docker/docker-compose.gpu.nvidia.yml`
 - `deploy/docker/docker-compose.gpu.rocm.yml`
 - `deploy/docker/docker-compose.yml`
@@ -1477,8 +1477,10 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `src/astral/traces/collector.py`
 - `src/astral/traces/store.py`
 - `src/astral/tray_voice.py`
+- `src/astral/voice_clips.py`
 - `src/astral/voice_gate.py`
 - `src/astral/voice_id.py`
+- `src/astral/voice_studio.py`
 - `src/astral/widget_orb/error.webp`
 - `src/astral/widget_orb/hearing.webp`
 - `src/astral/widget_orb/idle.webp`
@@ -2176,6 +2178,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/test_vision.py`
 - `tests/test_vision_mode.py`
 - `tests/test_voice_id.py`
+- `tests/test_voice_studio.py`
 - `tests/test_yes_restates.py`
 - `tests/tools/storage/test_dense.py`
 - `tests/tools/test_agent_tools.py`

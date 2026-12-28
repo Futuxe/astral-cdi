@@ -17,6 +17,28 @@ PACK = {
     "af_bella": "Bella (US)",
 }
 SPEEDS = (80, 90, 100, 110, 120)
+MIX = "custom-mix"
+
+
+def blend(settings: dict) -> tuple[str, str, int]:
+    first, second = settings.get("mix_first"), settings.get("mix_second")
+    amount = settings.get("mix_percent")
+    if not (isinstance(first, str) and first in PACK and isinstance(second, str)
+            and second in PACK and first != second and type(amount) is int and 0 < amount < 100):
+        return "bm_george", "bm_lewis", 35
+    return first, second, amount
+
+
+def synthesize(text: str, settings: dict):
+    from astral.local_voice import render
+
+    choice = selected(settings)
+    if choice == MIX:
+        first, second, amount = blend(settings)
+        return render(text, voice=first, second=second, percent=amount, speed=speed(settings) / 100)
+    if choice in PACK:
+        return render(text, voice=choice, speed=speed(settings) / 100)
+    raise ValueError("Expected an offline voice")
 
 
 def speed(settings: dict) -> int:
@@ -26,6 +48,8 @@ def speed(settings: dict) -> int:
 
 def selected(settings: dict) -> str:
     if settings.get("private_voice", True):
+        if settings.get("speech_mode") == "mix":
+            return MIX
         voice = settings.get("pack_voice")
         return voice if isinstance(voice, str) and voice in PACK else "bm_george"
     mode = settings.get("speech_mode")
@@ -38,6 +62,8 @@ def selected(settings: dict) -> str:
 def configure(settings: dict, choice: str) -> None:
     if choice in PACK:
         settings.update(private_voice=True, pack_voice=choice, speech_mode="pack")
+    elif choice == MIX:
+        settings.update(private_voice=True, speech_mode="mix")
     elif choice.startswith("system:"):
         settings.update(private_voice=False, speech_mode="system", sapi_voice=choice[7:])
     elif choice == "edge" and os.environ.get("ASTRAL_ONLINE_VOICE") == "1":
@@ -120,7 +146,7 @@ def menu(tray, settings: dict, save: Callable, mouth, windows: bool):
         return item(f"{value}%", change_rate(value), checked=lambda _: speed(settings) == value, radio=True)
 
     def can_preview():
-        return not mouth.speaking and not mouth.confirmation.peek()
+        return not mouth.speaking and not mouth.confirmation.peek() and not mouth.window.active()
 
     def preview(_icon, _item):
         if can_preview():
@@ -133,9 +159,10 @@ def menu(tray, settings: dict, save: Callable, mouth, windows: bool):
     return tray.Menu(
         item("Preview voice", preview, enabled=lambda _: can_preview()),
         item("Speaking speed", tray.Menu(*(rate(n) for n in SPEEDS)),
-             enabled=lambda _: selected(settings) != "edge" and (windows or selected(settings) in PACK)),
+             enabled=lambda _: selected(settings) != "edge" and (windows or selected(settings) in PACK or selected(settings) == MIX)),
         tray.Menu.SEPARATOR,
         item("Offline voice pack", tray.Menu(*(option(k, v) for k, v in PACK.items()))),
+        option(MIX, "Custom mix"),
         option("system:", "Windows default" if windows else "System default"),
         *(option(key, label) for key, label in system.items()),
         *online,

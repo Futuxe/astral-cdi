@@ -11,7 +11,7 @@ cd astral-cdi
 
 | Change | Files |
 | --- | --- |
-| Tray, wake word, local voice | `src/astral/astral_desktop.py`, `src/astral/voice_gate.py`, `src/astral/local_voice.py`, `src/astral/tray_voice.py` |
+| Tray, wake word, local voice | `src/astral/astral_desktop.py`, `src/astral/voice_gate.py`, `src/astral/local_voice.py`, `src/astral/tray_voice.py`, `src/astral/voice_studio.py`, `src/astral/voice_clips.py` |
 | Model, tools and confirmations | `src/astral/server/astral_brain.py`, `src/astral/server/assistant_tools.py` |
 | HUD and speech controls | `frontend/src/pages/AstralPage.tsx`, `frontend/src/lib/astralWake.ts` |
 | Android UI and storage | `frontend/src/components/Phone*.tsx`, `frontend/src/lib/phone.ts`, `frontend/src/lib/vault.ts` |
@@ -37,7 +37,7 @@ uv sync --python 3.12 --extra desktop --extra voice --extra astral-desktop --ext
 uv pip install --python .venv\Scripts\python.exe kokoro-onnx==0.6.1 pytest pytest-asyncio
 .venv\Scripts\python.exe scripts/check_voice.py
 .venv\Scripts\python.exe -IB scripts/check_prompts.py
-.venv\Scripts\python.exe -m pytest -q tests/test_tray_voice.py tests/test_phone_link.py tests/test_pilot_slow_ai.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py
+.venv\Scripts\python.exe -m pytest -q tests/test_tray_voice.py tests/test_voice_studio.py tests/test_phone_link.py tests/test_pilot_slow_ai.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py
 ```
 
 The voice tests use simulated input. Test a real microphone separately. Confirm that background conversation does nothing, a command beginning with “Astral” reaches the assistant and an expired answer cannot run a pending action. Keep personal accounts disconnected during testing.
@@ -53,7 +53,7 @@ The read-only workflow on `astral-import` takes a pinned commit in `SOURCE`. It 
 Use the workflow commit message to select a smaller set of tests when appropriate.
 
 - `[iphone-check]` runs the Swift tests, creates unsigned device and simulator builds, and checks teaching and running a routine in Simulator.
-- `[voice-check]` runs Windows tests, downloads the verified Kokoro files, renders eight short WAV samples and checks the output for silence. It needs no microphone or API key.
+- `[voice-check]` runs Windows tests, downloads the verified Kokoro files, renders the eight voices and the default custom mix and checks the output for silence. It needs no microphone or API key.
 - `[setup-check]` checks the Windows installer helpers.
 
 Use only one marker per run. Without a marker the workflow checks the dashboard, Android, Windows, Swift command handling and installer. Builds and samples are temporary GitHub Actions downloads.

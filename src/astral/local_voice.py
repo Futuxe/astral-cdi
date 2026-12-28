@@ -55,12 +55,20 @@ def _load():
     return Kokoro(*(str(DIR/name) for name in FILES))
 
 
-def render(text: str, *, voice: str = "bm_george", speed: float = 1.0):
+def render(text: str, *, voice: str = "bm_george", speed: float = 1.0,
+           second: str | None = None, percent: int = 0):
     with LOCK:
         engine = _load()
         if engine is None:
             return None
         language = "en-us" if voice.startswith("a") else "en-gb"
+        if second and percent:
+            if not 0 < percent < 100:
+                raise ValueError("Mix percentage must be between 0 and 100")
+            # Interpolate the styles before synthesis. Never layer two utterances.
+            weight = percent / 100
+            style = engine.get_voice_style(voice) * (1 - weight) + engine.get_voice_style(second) * weight
+            return engine.create(text, voice=style, lang=language, speed=speed)
         return engine.create(text, voice=voice, lang=language, speed=speed)
 
 

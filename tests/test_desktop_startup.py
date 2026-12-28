@@ -149,7 +149,7 @@ class FakeApp:
         self.states, self.notes, self.spoken = [], [], []
         self.ears = type("Ears", (), {"run": lambda self: None})()
         self.mouth = type(
-            "Mouth", (), {"say": lambda _, text: self.spoken.append(text)}
+            "Mouth", (), {"say": lambda _, text, *, cue=None: self.spoken.append((text, cue))}
         )()
 
     def set_state(self, state):
@@ -194,7 +194,7 @@ def test_boot_goes_online_when_the_server_is_up(boot):
     app = boot["app"]
     assert app.states == ["starting", "idle"] and app.notes == []
     assert boot["started_threads"] == ["astral-events", "astral-ears"]
-    assert app.spoken == ["Astral online."]
+    assert app.spoken == [("Astral online.", "startup")]
 
 
 def test_boot_goes_online_and_says_what_is_missing(boot):

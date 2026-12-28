@@ -28,6 +28,7 @@ class TrayVoiceTests(unittest.TestCase):
         self.settings = {}
         self.save = Mock()
         self.mouth = Mock(speaking=False)
+        self.mouth.window.active.return_value = False
         self.mouth.confirmation.peek.return_value = None
         self.tray = SimpleNamespace(Menu=Menu, MenuItem=Item)
 
@@ -94,6 +95,10 @@ class TrayVoiceTests(unittest.TestCase):
         preview.action(None, None)
         self.mouth.say.assert_not_called()
         self.mouth.speaking = False
+        self.mouth.window.active.return_value = True
+        preview.action(None, None)
+        self.mouth.say.assert_not_called()
+        self.mouth.window.active.return_value = False
         preview.action(None, None)
         self.mouth.say.assert_called_once()
 

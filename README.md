@@ -45,9 +45,19 @@ Open [the Xcode project](ios/README.md) and sign it with your Apple account. The
 
 The pairing QR code contains a secret. Keep it private. A paired phone can send requests to your PC and access its history. Pairing keeps PC provider credentials on the PC. Add a separate provider key on Android only if you want standalone cloud answers. Windows, browser and Android speech services have different privacy settings. Cloud requests can include your questions, recent messages and any screen or photo content you choose to share. Paid providers can incur charges.
 
+## Voice Studio on Windows
+
+Right-click the Astral icon near the clock and choose **Voice Studio**. Settings affect the Windows tray. The dashboard and phones have separate controls.
+
+- **Make a reply voice.** Choose two English voices, adjust the balance, then click **Preview mix**. The first voice sets the accent. Tick **Use for replies** and **Save changes**. To switch back, choose a voice in **Voice and speed**. Your blend remains available under **Custom mix**.
+- **Add personal recordings.** Choose a startup greeting of up to 8 seconds and a listening cue of up to 3 seconds. Use a short recording like “I'm listening” for the cue. Press **Play** to check each clip before saving. Supported formats are WAV, MP3 and FLAC up to 8 MB, mono or stereo, 8 to 96 kHz. These clips play at those two moments only. The selected speech engine generates new sentences.
+- **Pause after “Astral”.** Enable this option and tray Listening. Say **Astral**, wait for the spoken cue, then ask **What time is it?** The floating orb counts down the six-second window for starting one request. A nearby voice can be picked up during this window. Turn the option off to require “Astral” and the command in one phrase. Muting the tray closes the window. A spoken yes or no still requires a separate pending confirmation.
+
+Astral stores local WAV copies under `.astral/voices/cues` in your profile. **Reset** followed by **Save changes** removes the selected app copy and restores the default phrase. Original recordings are left in place. **Cancel** discards your edits.
+
 ## Voice pack
 
-Right-click the Windows tray icon and choose **Voice and speed**. Pick one of eight English voices in **Offline voice pack**, select a speed and use **Preview voice**. Preview waits until Astral has finished speaking and any confirmation has closed. These controls affect the Windows tray. The dashboard and phones have separate speech settings.
+Right-click the Windows tray icon and choose **Voice and speed**. Pick one of eight English voices in **Offline voice pack**, select a speed and use **Preview voice**. Preview is available when Astral has finished speaking and no response is pending.
 
 If your own voice is installed as a Windows SAPI 5 voice, restart Astral and select its name in the same menu. A WAV recording or an MP3 sample alone cannot speak new sentences. Windows voices use the speech engine you install. Check whether it needs a network connection. Switching to an installed voice in the tray never selects Edge. The optional Edge voice sends text to Microsoft and only appears when you explicitly set `ASTRAL_ONLINE_VOICE=1`.
 
