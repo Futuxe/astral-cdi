@@ -16,6 +16,7 @@ FILES = {
 }
 DIR = Path.home() / ".astral" / "voices" / "george"
 LOCK = threading.Lock()
+DEFAULT_VOICE = "af_heart"
 
 
 def valid(path: Path, size: int, digest: str) -> bool:
@@ -55,7 +56,7 @@ def _load():
     return Kokoro(*(str(DIR/name) for name in FILES))
 
 
-def render(text: str, *, voice: str = "bm_george", speed: float = 1.0,
+def render(text: str, *, voice: str = DEFAULT_VOICE, speed: float = 1.0,
            second: str | None = None, percent: int = 0):
     with LOCK:
         engine = _load()
@@ -75,7 +76,7 @@ def render(text: str, *, voice: str = "bm_george", speed: float = 1.0,
 if __name__ == "__main__":
     download()
     import soundfile as sf
-    sample = render("Astral online. How can I help?")
+    sample = render("Astral online. How can I help?", speed=1.1)
     if sample is None:
         raise SystemExit("Voice files unavailable")
     audio, rate = sample

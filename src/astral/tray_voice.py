@@ -5,6 +5,8 @@ import logging
 import os
 from collections.abc import Callable
 
+from astral.local_voice import DEFAULT_VOICE
+
 log = logging.getLogger("astral.desktop")
 PACK = {
     "bm_george": "George (UK)",
@@ -43,7 +45,7 @@ def synthesize(text: str, settings: dict):
 
 def speed(settings: dict) -> int:
     percent = settings.get("speech_speed")
-    return percent if type(percent) is int and percent in SPEEDS else 100
+    return percent if type(percent) is int and percent in SPEEDS else 110
 
 
 def selected(settings: dict) -> str:
@@ -51,7 +53,7 @@ def selected(settings: dict) -> str:
         if settings.get("speech_mode") == "mix":
             return MIX
         voice = settings.get("pack_voice")
-        return voice if isinstance(voice, str) and voice in PACK else "bm_george"
+        return voice if isinstance(voice, str) and voice in PACK else DEFAULT_VOICE
     mode = settings.get("speech_mode")
     if mode in (None, "edge") and os.environ.get("ASTRAL_ONLINE_VOICE") == "1":
         return "edge"

@@ -32,12 +32,12 @@ class TrayVoiceTests(unittest.TestCase):
         self.mouth.confirmation.peek.return_value = None
         self.tray = SimpleNamespace(Menu=Menu, MenuItem=Item)
 
-    def test_default_and_invalid_pack_use_george(self):
-        self.assertEqual(tray_voice.selected({}), "bm_george")
+    def test_default_and_invalid_pack_use_heart(self):
+        self.assertEqual(tray_voice.selected({}), "af_heart")
         for value in (None, {}, "not a voice", "edge"):
-            self.assertEqual(tray_voice.selected({"pack_voice": value}), "bm_george")
+            self.assertEqual(tray_voice.selected({"pack_voice": value}), "af_heart")
         for value in (None, "0.5", 200, True, 80.0):
-            self.assertEqual(tray_voice.speed({"speech_speed": value}), 100)
+            self.assertEqual(tray_voice.speed({"speech_speed": value}), 110)
 
     @patch.dict(os.environ, {"ASTRAL_ONLINE_VOICE": "1"})
     def test_selecting_a_windows_voice_never_switches_to_edge(self):

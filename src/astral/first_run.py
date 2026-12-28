@@ -131,6 +131,8 @@ def render(values: dict[str, str]) -> str:
         "# claude, deepseek or custom. Empty = OmniRoute if installed, else local.",
     ]
     lines += [f"{k}={v.pop(k, '')}" for k in PROVIDER_KEYS]
+    lines += ["# Optional model or OmniRoute combo for 'Think carefully' requests.",
+              "# Set ASTRAL_DEEP_MODEL to its name to override the standard model."]
     lines += ["", "# Provider keys (only the one for your provider is needed)"]
     lines += [f"{k}={v.pop(k, '')}" for k in key_names()]
     lines += ["", "# Optional extras"]
@@ -452,7 +454,7 @@ def _omniroute(say: Say) -> None:
         say("OmniRoute isn't installed yet. Until it is, Astral answers locally.")
         say("  Install it:  npm install -g omniroute")
     say("  Then open http://127.0.0.1:20128, add your provider keys, and make a")
-    say('  combo named exactly "astral-free" (README, step 4).')
+    say('  combo named exactly "astral-free" (see AI routing in the README).')
     cfg = config_file()
     if not cfg.exists():
         cfg.parent.mkdir(parents=True, exist_ok=True)

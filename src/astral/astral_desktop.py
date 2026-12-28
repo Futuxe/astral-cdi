@@ -41,6 +41,7 @@ import numpy as np
 from astral.voice_gate import CommandWindow, PendingAnswer, short_reply
 from astral import first_run, tray_voice, voice_clips, voice_id
 from astral.core.paths import get_config_dir
+from astral.spoken_reply import read_reply
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME_DIR = get_config_dir()
@@ -71,7 +72,7 @@ _DEFAULTS = {
     "mic": "",
     "voice": "",  # "" = Astral voice
     "wake_threshold": 0.5,
-    "pause_s": 1.1,
+    "pause_s": 0.65,
 }
 _HALLUCINATION = re.compile(
     r"^\W*(thank you|thanks for watching|you|bye|\.+|okay)\W*$", re.I
@@ -96,6 +97,10 @@ _VIRTUAL = re.compile(
 def load_settings() -> dict:
     try:
         s = {**_DEFAULTS, **json.loads(SETTINGS.read_text(encoding="utf-8"))}
+        # The old fixed pause was persisted even though the tray had no pause control.
+        if s.get("pause_s") == 1.1 and "speech_timing" not in s:
+            s["pause_s"] = _DEFAULTS["pause_s"]
+        s["speech_timing"] = 2
         if s["voice"] == "en-GB-RyanNeural":  # the old Astral voice -> Astral's
             s["voice"] = ""
         return s
@@ -707,22 +712,39 @@ class Brain:
             *self.history[-12:],
         ]
         gen = self.mouth.gen
-        pending_ticket = None
+        started = time.monotonic()
+        spoken = False
+
+        def play(sentence, confirmation):
+            nonlocal spoken
+            if gen != self.mouth.gen:
+                return
+            if not spoken:
+                log.info("First speech queued in %.0f ms", (time.monotonic() - started) * 1000)
+                spoken = True
+            self.mouth.say(_persona(sentence), ticket=confirmation)
+
         try:
-            r = httpx.post(
-                f"{API}/v1/astral/reply", timeout=180,
-                json={"conversation_id": "desktop", "messages": messages,
+            with httpx.stream(
+                "POST", f"{API}/v1/astral/reply/stream", timeout=180,
+                json={"conversation_id": "desktop", "messages": messages, "desktop_stream": True,
                       "spoken": True, "confirmation": ticket},
-            )
-            r.raise_for_status()
-            payload = r.json()
-            full = payload["text"]
-            pending_ticket = payload.get("confirmation")
+            ) as response:
+                response.raise_for_status()
+                if "application/x-ndjson" in response.headers.get("content-type", ""):
+                    full = read_reply(response.iter_lines(), play)
+                else:
+                    # An older server still running on this PC can return plain text.
+                    # Never send the same request twice, even if it performed an action.
+                    response.read()
+                    full = response.text.strip()
+                    if full:
+                        play(full, None)
         except Exception as exc:
-            log.warning("Assistant request failed: %s", exc)
-            full = "I couldn't reach the assistant. Please check the server."
-        if gen == self.mouth.gen:
-            self.mouth.say(_persona(full), ticket=pending_ticket)
+            log.warning("Assistant request interrupted (%s)", type(exc).__name__)
+            full = ("The connection was interrupted. Check the last action before retrying."
+                    if spoken else "I couldn't reach the assistant. Please check the server.")
+            play(full, None)
         # History goes back to the cloud, so it keeps "my creator" (no name).
         self.history.append({"role": "assistant", "content": full.strip()})
         return full

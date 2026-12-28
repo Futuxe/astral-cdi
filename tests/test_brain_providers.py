@@ -107,7 +107,7 @@ class _StreamResp:
         yield "data: [DONE]"
 
 
-def test_chat_keeps_reasoning_effort_for_nvidia(monkeypatch):
+def test_chat_uses_fast_lightning_mode_for_nvidia(monkeypatch):
     _direct_env(monkeypatch, "nvidia", "NVIDIA_API_KEY")
     seen = {}
 
@@ -120,7 +120,8 @@ def test_chat_keeps_reasoning_effort_for_nvidia(monkeypatch):
     out = b._chat([{"role": "user", "content": "hi"}], tools=False)
     assert out["content"] == "ok"
     assert seen["url"].startswith("https://integrate.api.nvidia.com/")
-    assert seen["body"]["reasoning_effort"] == "none"
+    assert seen["body"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "reasoning_effort" not in seen["body"]
 
 
 def test_chat_omits_reasoning_effort_for_other_direct_providers(monkeypatch):
@@ -136,7 +137,7 @@ def test_chat_omits_reasoning_effort_for_other_direct_providers(monkeypatch):
     assert "reasoning_effort" not in seen["body"]
 
 
-def test_chat_stream_keeps_reasoning_effort_for_nvidia(monkeypatch):
+def test_chat_stream_uses_fast_lightning_mode_for_nvidia(monkeypatch):
     _direct_env(monkeypatch, "nvidia", "NVIDIA_API_KEY")
     seen = {}
 
@@ -154,7 +155,8 @@ def test_chat_stream_keeps_reasoning_effort_for_nvidia(monkeypatch):
         final = stop.value
     assert chunks == ["ok"]
     assert final["content"] == "ok"
-    assert seen["body"]["reasoning_effort"] == "none"
+    assert seen["body"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "reasoning_effort" not in seen["body"]
 
 
 def test_chat_stream_omits_temperature_for_openai(monkeypatch):

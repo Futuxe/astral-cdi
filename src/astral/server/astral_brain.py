@@ -32,7 +32,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from astral import languages
+from astral import languages, request_tuning
 from astral.engine.openai_compat_engines import normalize_openai_base_url
 from astral.first_run import has_model, ollama_host, ollama_models
 from astral.server.cloud_router import _int_env
@@ -40,6 +40,7 @@ from astral.server.astral_safety import log_action, recent_actions, redact
 
 logger = logging.getLogger(__name__)
 
+_NIM_LIMITS = request_tuning.NvidiaBackoff()
 OMNIROUTE = normalize_openai_base_url(
     os.environ.get("OMNIROUTE_URL", "http://127.0.0.1:20128")
 )
@@ -74,21 +75,17 @@ PROVIDERS = {  # name: (OpenAI-compatible base URL, key name, default model)
     "nvidia": (
         "https://integrate.api.nvidia.com/v1",
         "NVIDIA_API_KEY",
-        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        request_tuning.LIGHTNING,
     ),
     "custom": ("", "ASTRAL_API_KEY", ""),  # any other: set ASTRAL_API_BASE too
 }
 
 
 def _accepts_reasoning_effort(url: str, headers: dict[str, str]) -> bool:
-    """Whether the endpoint understands ``reasoning_effort: "none"``.
-
-    OmniRoute's combos accept it. Among direct providers, NVIDIA's hosted
-    Nemotron models need it: without it they spend the token budget on hidden
-    reasoning and return empty content. Other providers differ, so keep
-    omitting it there.
-    """
-    return not headers or "integrate.api.nvidia.com" in url
+    """OmniRoute accepts effort with or without a key. The direct Lightning
+    endpoint converts it to its native thinking controls before transmission."""
+    return (not headers or url == f"{OMNIROUTE}/v1/chat/completions"
+            or urlparse(url).hostname == "integrate.api.nvidia.com")
 
 
 def _endpoint(model: str) -> tuple[str, dict[str, str], str]:
@@ -909,7 +906,9 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
         body["reasoning_effort"] = "none"
     if tools:
         body["tools"] = _tools()
+    request_tuning.tune(url, body)
     try:
+        _NIM_LIMITS.check(url, model)
         t = time.time()
         r = httpx.post(
             url, json=body, headers=headers, timeout=httpx.Timeout(60, connect=2.0)
@@ -922,6 +921,7 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
         _say_route("cloud")
         return data["choices"][0]["message"]
     except Exception as exc:
+        _NIM_LIMITS.record(url, model, exc)
         if (
             not headers
             and url == f"{OMNIROUTE}/v1/chat/completions"
@@ -1055,8 +1055,10 @@ def _chat_stream(  # -> Generator[str, None, dict]
         # OpenAI's GPT-6 and Claude's new models refuse a temperature
         if "api.openai.com" in url or "api.anthropic.com" in url:
             body.pop("temperature")
+    request_tuning.tune(url, body)
     content, calls, t = "", {}, time.time()
     try:
+        _NIM_LIMITS.check(url, model_id)
         with httpx.stream(
             "POST",
             url,
@@ -1112,9 +1114,10 @@ def _chat_stream(  # -> Generator[str, None, dict]
                     )
                     slot["function"]["arguments"] += fn.get("arguments") or ""
     except Exception as exc:
+        limited = _NIM_LIMITS.record(url, model_id, exc)
         if content or calls:
             raise
-        if model != CLOUD_MODEL:
+        if model != CLOUD_MODEL and not limited:
             _say_route("cloud", f"{model} failed ({exc}); asking {CLOUD_MODEL}")
             return (
                 yield from _chat_stream(
@@ -2179,7 +2182,14 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             {"role": "user", "content": last},
         ]
     own_browser = bool(_ASTRAL_BROWSER.search(" ".join([*said_before[-4:], last])))
-    yield {"type": "effort", "level": "easy", "round": 0}
+    deep = request_tuning.wants_depth(last)
+    alternate = os.environ.get("ASTRAL_DEEP_MODEL", "").strip() if deep else ""
+    if deep:
+        convo.append({"role": "system", "content": (
+            "Check the assumptions and relevant facts before answering. Give the conclusion first, "
+            "then the most useful supporting details. If evidence is missing, say what is uncertain."
+        )})
+    yield {"type": "effort", "level": "hard" if deep else "easy", "round": 0}
     try:
         live = _prefetch(conv, last, " ".join(said_before[-3:]))
     except Exception:  # live data is a bonus; never block the answer
@@ -2230,7 +2240,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     ):  # bounded tool rounds (the model often does one click per round)
         gen = _without_thinking(  # before the "<" hold-back below, or it eats the reply
             _chat_stream(
-                convo, own_browser, effort="low" if page_task and rounds == 0 else None
+                convo, own_browser,
+                effort=("medium" if deep else "low" if page_task else None) if rounds == 0 else None,
+                **({"model": alternate} if alternate else {}),
             )
         )
         buf, live, muted = "", False, False
@@ -2408,6 +2420,7 @@ class _ReplyRequest(BaseModel):
     messages: list[dict[str, Any]]
     # The HUD asks for status frames (effort, tool use) mixed into the stream.
     events: bool = False
+    desktop_stream: bool = False
     # Vision mode: one webcam frame (JPEG data URL) to answer about. Never stored.
     image: str | None = Field(None, max_length=3_000_000)
     # Heard rather than typed: answering a pending action then needs a voice match.
@@ -2537,7 +2550,12 @@ def astral_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
     """
     _check(request, json_body=True)
 
+    if req.desktop_stream and (req.events or req.conversation_id != "desktop"):
+        raise HTTPException(status_code=400, detail="Invalid desktop stream options")
+    confirmation = None
+
     def body():
+        nonlocal confirmation
         from astral.server import assistant_tools
 
         said = ""  # each sentence is remembered as soon as it's complete
@@ -2579,8 +2597,10 @@ def astral_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
                     yield item
                 elif req.events:
                     yield event_frame(item)
-            if req.events and (ticket := _ticket(req.conversation_id)):
-                yield event_frame({"type":"confirmation", "ticket":ticket})
+            if req.events or req.desktop_stream:
+                confirmation = _ticket(req.conversation_id)
+            if req.events and confirmation:
+                yield event_frame({"type":"confirmation", "ticket":confirmation})
         except Exception as exc:
             logger.warning("Astral stream failed: %s", exc)
             detail = _explain_brain_error(exc)
@@ -2590,9 +2610,15 @@ def astral_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
         finally:
             assistant_tools.remember_said(said)
 
+    def desktop_frames():
+        # Escape model text as data. Only the server can issue the final ticket.
+        for chunk in body():
+            yield json.dumps({"text": chunk}) + "\n"
+        yield json.dumps({"done": True, "confirmation": confirmation}) + "\n"
+
     return StreamingResponse(
-        body(),
-        media_type="text/plain; charset=utf-8",
+        desktop_frames() if req.desktop_stream else body(),
+        media_type="application/x-ndjson" if req.desktop_stream else "text/plain; charset=utf-8",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
 
@@ -2736,16 +2762,28 @@ def _astral_version() -> str:
 
 class _SpeakRequest(BaseModel):
     text: str = Field(max_length=1500)
+    pack_voice: str | None = None
+    speed: float = Field(default=1.1, ge=0.7, le=1.5)
 
 
 @astral_router.post("/v1/astral/speak")
 def astral_speak(req: _SpeakRequest, request: Request) -> Response:
-    """Astral's voice for the HUD: Edge neural voice + metallic effect, as WAV."""
+    """Synthesize the requested installed voice. Legacy clients can still request Edge."""
     _check(request, json_body=True)
     from astral import astral_voice
 
+    if req.pack_voice is not None:
+        from astral import local_voice, tray_voice
+        if req.pack_voice not in tray_voice.PACK:
+            raise HTTPException(status_code=422, detail="Unknown offline voice")
     try:
-        audio, sr = astral_voice.synth(req.text)
+        if req.pack_voice is not None:
+            sample = local_voice.render(req.text, voice=req.pack_voice, speed=req.speed)
+            if sample is None:
+                raise RuntimeError("Run Setup Astral to install the voice pack")
+            audio, sr = sample
+        else:
+            audio, sr = astral_voice.synth(req.text)
     except Exception as exc:
         logger.warning("Astral voice failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="voice unavailable") from exc

@@ -363,3 +363,12 @@ def test_the_message_says_why_the_provider_failed(monkeypatch, exc, why):
     monkeypatch.setenv("ASTRAL_PROVIDER", "nvidia")  # (#342)
     said = astral_brain._why_no_brain(exc, {"Authorization": "Bearer k"})
     assert "can't reach my AI brain (nvidia)" in said and why in said
+
+
+def test_nvidia_rate_limit_falls_back_locally_without_resending(cloud, monkeypatch):
+    from astral.request_tuning import NvidiaBackoff
+    monkeypatch.setattr(astral_brain, "_NIM_LIMITS", NvidiaBackoff())
+    sent = cloud([429], url="https://integrate.api.nvidia.com/v1/chat/completions", local="From Ollama.")
+    assert _ask() == "From Ollama."
+    assert _ask() == "From Ollama."
+    assert len(sent) == 1 and not cloud.slept
