@@ -2,7 +2,7 @@
 
 Based on [OpenUltron by Nitish](https://github.com/codeWithNitish01/OpenUltron/tree/223b9f9d847204fe0cfbde0d1422b995f5d6d9d3) at 223b9f9d847204fe0cfbde0d1422b995f5d6d9d3. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [Android credits](android/CREDITS.md).
 
-This edition uses its own profile, namespaces, installers, wake word, time-limited spoken confirmations, eight offline Windows voices, custom mixes, optional wake cues, installed SAPI voice selection and fullscreen controls. It includes a separately developed SwiftUI iPhone app with editable routines and speech controls and adapts the Android app for Astral pairing and updates. The PC keeps provider credentials. New secrets stay in memory if Android secure storage is unavailable. Android standalone chats are separate from chats queued for a linked PC.
+This edition uses its own profile, namespaces, installers, wake word, time-limited spoken confirmations, eight offline Windows voices, incremental speech, custom mixes, optional wake cues, installed SAPI voice selection and fullscreen controls. It includes a separately developed SwiftUI iPhone app with editable routines and speech controls and adapts the Android app for Astral pairing and updates. The PC keeps provider credentials. New secrets stay in memory if Android secure storage is unavailable. Android standalone chats are separate from chats queued for a linked PC.
 
 The optional reconnaissance module, provider key export, full-access preset, hosted deployment configuration, upstream automation, promotional assets and bundled macOS executable are excluded. The list includes renamed or adapted files and additions.
 
@@ -267,6 +267,8 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `frontend/src/index.css`
 - `frontend/src/lib/api.auth.test.ts`
 - `frontend/src/lib/api.ts`
+- `frontend/src/lib/astralVoice.test.ts`
+- `frontend/src/lib/astralVoice.ts`
 - `frontend/src/lib/astralWake.ts`
 - `frontend/src/lib/brain.test.ts`
 - `frontend/src/lib/brain.ts`
@@ -1237,6 +1239,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `src/astral/recipes/data/swebench_openhands.toml`
 - `src/astral/recipes/data/terminalbench_react.toml`
 - `src/astral/recipes/loader.py`
+- `src/astral/request_tuning.py`
 - `src/astral/sandbox/__init__.py`
 - `src/astral/sandbox/mount_security.py`
 - `src/astral/sandbox/runner.py`
@@ -1360,6 +1363,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `src/astral/speech/openai_whisper.py`
 - `src/astral/speech/tts.py`
 - `src/astral/speech/voice_io.py`
+- `src/astral/spoken_reply.py`
 - `src/astral/system/__init__.py`
 - `src/astral/system/_channel_kwargs.py`
 - `src/astral/system/builder.py`
@@ -2174,6 +2178,7 @@ The optional reconnaissance module, provider key export, full-access preset, hos
 - `tests/test_query_orchestrator.py`
 - `tests/test_self_dev.py`
 - `tests/test_self_dev_gate.py`
+- `tests/test_spoken_reply.py`
 - `tests/test_tray_voice.py`
 - `tests/test_vision.py`
 - `tests/test_vision_mode.py`

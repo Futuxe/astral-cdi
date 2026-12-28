@@ -37,7 +37,7 @@ uv sync --python 3.12 --extra desktop --extra voice --extra astral-desktop --ext
 uv pip install --python .venv\Scripts\python.exe kokoro-onnx==0.6.1 pytest pytest-asyncio
 .venv\Scripts\python.exe scripts/check_voice.py
 .venv\Scripts\python.exe -IB scripts/check_prompts.py
-.venv\Scripts\python.exe -m pytest -q tests/test_tray_voice.py tests/test_voice_studio.py tests/test_phone_link.py tests/test_pilot_slow_ai.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py
+.venv\Scripts\python.exe -m pytest -q tests/test_spoken_reply.py tests/test_brain_providers.py tests/server/test_astral_reply_events.py tests/server/test_brain_provider_errors.py tests/test_tray_voice.py tests/test_voice_studio.py tests/test_phone_link.py tests/test_pilot_slow_ai.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py
 ```
 
 The voice tests use simulated input. Test a real microphone separately. Confirm that background conversation does nothing, a command beginning with “Astral” reaches the assistant and an expired answer cannot run a pending action. Keep personal accounts disconnected during testing.
@@ -53,7 +53,7 @@ The read-only workflow on `astral-import` takes a pinned commit in `SOURCE`. It 
 Use the workflow commit message to select a smaller set of tests when appropriate.
 
 - `[iphone-check]` runs the Swift tests, creates unsigned device and simulator builds, and checks teaching and running a routine in Simulator.
-- `[voice-check]` runs Windows tests, downloads the verified Kokoro files, renders the eight voices and the default custom mix and checks the output for silence. It needs no microphone or API key.
+- `[voice-check]` runs Windows and dashboard tests, downloads the verified Kokoro files, renders the eight voices and the default custom mix and checks the output for silence. It needs no microphone or API key.
 - `[setup-check]` checks the Windows installer helpers.
 
 Use only one marker per run. Without a marker the workflow checks the dashboard, Android, Windows, Swift command handling and installer. Builds and samples are temporary GitHub Actions downloads.

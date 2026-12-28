@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
 import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
+import { migrateVoiceSettings, speechRequest, voiceDefaults } from '../lib/astralVoice';
 import { authHeaders, fetchAstralDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
@@ -74,7 +75,7 @@ const KOKORO_VOICES = [
   ['bf_isabella', 'Isabella — British female'],
   ['am_adam', 'Adam — American male'],
   ['am_michael', 'Michael — American male'],
-  ['af_heart', 'Heart — American female'],
+  ['af_heart', 'Heart (US)'],
   ['af_bella', 'Bella — American female'],
 ] as const;
 
@@ -85,7 +86,8 @@ export type Settings = {
   accent: Accent;
   ears: 'browser' | 'whisper'; // browser = Edge/Chrome cloud recognition, live + fast
   lang: 'en-IN' | 'en-GB' | 'en-US' | 'hi-IN' | 'pt-BR';
-  engine: 'astral' | 'browser' | 'kokoro';
+  engine: 'astral' | 'edge' | 'browser' | 'kokoro';
+  voiceVersion: number;
   browserVoice: string; // '' = best British voice available
   kokoroVoice: string;
   rate: number;
@@ -108,8 +110,8 @@ const DEFAULTS: Settings = {
   lang: 'en-US',
   engine: 'astral',
   browserVoice: '',
-  kokoroVoice: 'bm_george',
-  rate: 1.05,
+  ...voiceDefaults,
+  voiceVersion: 1,
   model: 'astral-free',
   replyStyle: 'short',
   callMe: 'sir',
@@ -117,7 +119,6 @@ const DEFAULTS: Settings = {
   autoListen: false,
   wakeWord: !onPhone(),
   sensitivity: 3,
-  pauseMs: 1600,
   bargeIn: true,
   look: 'orb',
   orb: 'neural',
@@ -158,6 +159,7 @@ function loadSettings(): Settings {
     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
     // Phone, once: everyone starts with the neural orb, then chooses their own default in Settings.
     if (onPhone() && !saved.look) Object.assign(saved, { look: 'orb', orb: 'neural' });
+    migrateVoiceSettings(saved);
     if (saved.autoListen) Object.assign(saved, { wakeWord: true, ears: 'whisper' });
     return { ...DEFAULTS, ...saved };
   } catch {
@@ -255,12 +257,12 @@ async function* streamTokens(url: string, body: object, signal: AbortSignal, hea
   }
 }
 
-/** Astral's voice from the local server (deep neural voice + metallic effect). */
-async function astralSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
+/** Use the installed voice pack unless the online Edge engine was selected. */
+async function astralSpeech(text: string, settings: Settings, signal?: AbortSignal): Promise<Blob> {
   const r = await fetch(hub() + '/v1/astral/speak', {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ text: text.slice(0, 1500) }),
+    body: JSON.stringify(speechRequest(text, settings)),
     signal,
   });
   if (!r.ok) throw new Error(`voice ${r.status}`);
@@ -1115,8 +1117,8 @@ export function AstralPage() {
         const audio =
           engine === 'kokoro'
             ? synthesizeSpeech(clean, { voiceId: s.kokoroVoice, speed: s.rate, signal: abort.signal }).catch(() => null)
-            : engine === 'astral'
-              ? astralSpeech(clean, abort.signal).catch(() => null)
+            : engine === 'astral' || engine === 'edge'
+              ? astralSpeech(clean, s, abort.signal).catch(() => null)
               : null;
         playing = playing.then(async () => {
           if (runId !== runIdRef.current) return;
@@ -1343,8 +1345,8 @@ export function AstralPage() {
       for (const part of shown.match(/[^.!?…।]+[.!?…।]*\s*/g) || [shown]) {
         if (runId !== runIdRef.current) return;
         if (s.engine !== 'browser') {
-          const blob = await (s.engine === 'astral'
-            ? astralSpeech(part)
+          const blob = await (s.engine === 'astral' || s.engine === 'edge'
+            ? astralSpeech(part, s)
             : synthesizeSpeech(part, { voiceId: s.kokoroVoice, speed: s.rate })).catch(() => null);
           if (blob) await playKokoro(blob, runId);
           else await playBrowser(part, runId);
@@ -2115,7 +2117,7 @@ export function AstralPage() {
             <dt>Ears</dt>
             <dd>{settings.ears === 'browser' ? `Browser · ${settings.lang}` : 'Whisper · local'}</dd>
             <dt>Voice</dt>
-            <dd>{settings.engine === 'astral' ? 'Astral' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
+            <dd>{settings.engine === 'astral' ? KOKORO_VOICES.find(([id]) => id === settings.kokoroVoice)?.[1] || 'Heart (US)' : settings.engine === 'edge' ? 'Edge (online)' : settings.engine === 'browser' ? pickBrowserVoice(settings.browserVoice)?.name.replace(/^Microsoft /, '') || 'Browser' : `Kokoro · ${settings.kokoroVoice}`}</dd>
             <dt>Uptime</dt>
             <dd>{stats ? uptime(stats.uptime_s) : 'connecting…'}</dd>
           </dl>
@@ -2475,16 +2477,17 @@ export function AstralPage() {
 
             <label>
               <span>Voice engine</span>
-              <Tip text="How Astral sounds. Astral is the deep metallic voice, browser is instant neural voices, Kokoro is local (~3 s per sentence, private).">
+              <Tip text="The Windows voice pack runs on your PC. If unavailable, browser speech takes over. Edge sends reply text to Microsoft.">
                 <select value={settings.engine} onChange={(e) => update({ engine: e.target.value as Settings['engine'] })}>
-                  <option value="astral">Astral (deep, metallic)</option>
+                  <option value="astral">Astral voice pack (PC)</option>
+                  <option value="edge">Edge (online, metallic)</option>
                   <option value="browser">Instant (browser neural voices)</option>
                   <option value="kokoro">Kokoro (local, ~3 s per sentence)</option>
                 </select>
               </Tip>
             </label>
 
-            {settings.engine === 'browser' ? (
+            {settings.engine === 'edge' ? null : settings.engine === 'browser' ? (
               <label>
                 Voice
                 <select value={settings.browserVoice} onChange={(e) => update({ browserVoice: e.target.value })}>
