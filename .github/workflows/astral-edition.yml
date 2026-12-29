@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: '0a55cca5ba976f41a528680c32f3aaf11703f550'
+  SOURCE: 'ec7ad292068fc4a7b1974c4c4b841b7d299e5621'
 jobs:
   interface:
     if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]')"
@@ -39,7 +39,14 @@ jobs:
           fixture=$!
           trap 'kill "$fixture" || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:9721/devices >/dev/null
-          NODE_PATH="$RUNNER_TEMP/chrome/node_modules" node scripts/check-devices.cjs
+          DEVICE_SCREENSHOTS=1 NODE_PATH="$RUNNER_TEMP/chrome/node_modules" node scripts/check-devices.cjs
+      - name: Save synthetic desktop and narrow device previews
+        if: "contains(github.event.head_commit.message, '[device-check]')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: astral-device-previews
+          path: graph-*.png
+          retention-days: 7
   android:
     if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]') && !contains(github.event.head_commit.message, '[voice-check]') && !contains(github.event.head_commit.message, '[device-check]')"
     runs-on: ubuntu-latest
@@ -144,7 +151,7 @@ jobs:
           .venv\Scripts\python.exe -IB scripts/check_prompts.py
       - name: Check desktop controls, Pilot, recognition and server behavior
         run: |
-          .venv\Scripts\python.exe -m pytest -q tests/test_device_blocks.py tests/test_spoken_reply.py tests/test_voice_studio.py tests/test_tray_voice.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py tests/cli/test_doctor_astral.py tests/cli/test_doctor_cmd.py tests/test_desktop_ollama_autostart.py tests/test_desktop_startup.py tests/test_desktop_tray_mode.py tests/test_desktop_risky_keys.py tests/test_desktop_typing_pace.py tests/test_pilot_esc.py tests/test_pc_open_app.py tests/test_brain_providers.py tests/server/test_brain_error_reporting.py tests/server/test_brain_mode.py tests/server/test_heard_file_names.py tests/server/test_redaction.py tests/server/test_astral_double_answer.py tests/test_vision_mode.py
+          .venv\Scripts\python.exe -m pytest -q -rs tests/test_device_blocks.py tests/test_spoken_reply.py tests/test_voice_studio.py tests/test_tray_voice.py tests/test_launcher.py tests/test_first_run.py tests/test_desktop_enter_confirm.py tests/test_desktop_text_scroll_drag.py tests/test_desktop_open_skydive_ideas.py tests/server/test_accessibility.py tests/server/test_brain_provider_errors.py tests/server/test_weather.py tests/test_pilot_slow_ai.py tests/speech/test_faster_whisper.py tests/server/test_app_tracker.py tests/server/test_reply_thinking.py tests/test_phone_link.py tests/test_pilot_mode.py tests/server/test_astral_reply_events.py tests/test_desktop_hud_launch.py tests/test_owner_lock.py tests/cli/test_doctor_astral.py tests/cli/test_doctor_cmd.py tests/test_desktop_ollama_autostart.py tests/test_desktop_startup.py tests/test_desktop_tray_mode.py tests/test_desktop_risky_keys.py tests/test_desktop_typing_pace.py tests/test_pilot_esc.py tests/test_pc_open_app.py tests/test_brain_providers.py tests/server/test_brain_error_reporting.py tests/server/test_brain_mode.py tests/server/test_heard_file_names.py tests/server/test_redaction.py tests/server/test_astral_double_answer.py tests/test_vision_mode.py
       - name: Validate the eight offline English voices and the Voice Studio mix
         if: "contains(github.event.head_commit.message, '[voice-check]')"
         run: |
