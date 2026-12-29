@@ -10,6 +10,10 @@ Astral is a voice assistant for Windows with Android and iPhone apps. It builds 
 | Android | Use voice routines, taught tasks, instant phone commands, the camera, search, local memory and optional Pilot. Choose a separate AI key or a local Gemma download. Link a PC for its tools, voice and shared chat. |
 | iPhone | Teach a spoken routine, choose an English voice and speed, use supported Apple on-device models, or ask a paired PC. Scan the pairing code to view the PC’s resource meters, recent activity and chat. |
 
+## Device blocks
+
+Open **Device blocks** beside fullscreen on Windows and choose **Try a demo**. Drag in a simulator block or connect lights, fans, sensors and compatible protected doors through Home Assistant on a Raspberry Pi. Try “Astral, close the studio door” with the simulator. [Pair devices and review safety requirements](docs/device-blocks.md).
+
 ## Installation
 
 ### Windows 10 and 11

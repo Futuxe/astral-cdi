@@ -6,7 +6,17 @@ This edition uses its own profile, namespaces, installers, wake word, time-limit
 
 The optional reconnaissance module, provider key export, full-access preset, hosted deployment configuration, upstream automation, promotional assets and bundled macOS executable are excluded. The list includes renamed or adapted files and additions.
 
+The Windows dashboard links to Futuxe on startup and includes a device connection map with a simulator, optional Home Assistant bridge, read-only sensors and guarded confirmations.
+
 ## Adapted files
+
+- `src/astral/server/device_blocks.py`
+- `tests/test_device_blocks.py`
+- `frontend/src/components/DeviceBlocks.ts`
+- `frontend/src/components/device-blocks.css`
+- `docs/device-blocks.md`
+- `tests/device_preview.py`
+- `scripts/check-devices.cjs`
 
 - `.gitignore`
 - `ASTRAL-CHANGES.md`
