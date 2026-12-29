@@ -1,10 +1,12 @@
 // Modified for Astral. See ASTRAL-CHANGES.md for attribution and scope.
+import { mountDeviceBlocks } from '../components/DeviceBlocks';
+import '../components/device-blocks.css';
 import { AstralFullscreen } from '../components/AstralFullscreen';
 import { wakeCommand, shortAnswer } from '../lib/astralWake';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
+import { Blocks, ChevronDown, Crosshair, Eye, History, LayoutGrid, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { migrateVoiceSettings, speechRequest, voiceDefaults } from '../lib/astralVoice';
 import { authHeaders, fetchAstralDiagnostics, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { cameraCommand, checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, LOOK_SAID, askedLook, lookCommand, onPhone, saveLink, shownLook, speakNative, stopNative, type Cam, type PhoneLink } from '../lib/phone';
@@ -288,6 +290,13 @@ export function AstralPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [showSettings, setShowSettings] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const deviceDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!devicesOpen || !deviceDialog.current) return;
+    return mountDeviceBlocks(deviceDialog.current, hub() + '/v1/astral/devices',
+      authHeaders({ 'Content-Type': 'application/json' }));
+  }, [devicesOpen]);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>('menu'); // phone
   // First run: the setup tour (step VOICE records the owner's voice). null = closed.
   const [tour, setTour] = useState<number | null>(() =>
@@ -343,7 +352,7 @@ export function AstralPage() {
   const [scan, setScan] = useState(false); // reading the PC's link code
   const [sheet, setSheet] = useState<Sheet | null>(null);
   // Phone: something covers the whole screen, so the orb or humanoid behind it stops drawing (GPU, battery).
-  const covered = onPhone() && (vision || scan || showSettings || !!setup);
+  const covered = devicesOpen || (onPhone() && (vision || scan || showSettings || !!setup));
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
   const visionRef = useRef(false);
@@ -1008,7 +1017,7 @@ export function AstralPage() {
   const respond = useCallback(
     async (text: string, spoken = false) => {
       const runId = ++runIdRef.current;
-      const confirmation = spoken && shortAnswer(text, prompt.current.expires, performance.now())
+      const confirmation = (spoken || prompt.current.ticket.startsWith('dev-')) && shortAnswer(text, prompt.current.expires, performance.now())
         ? prompt.current.ticket : undefined;
       prompt.current = { ticket: '', expires: 0 };
       let nextTicket = '';
@@ -1322,9 +1331,9 @@ export function AstralPage() {
       // History goes back to the cloud, so store it without the creator's name.
       historyRef.current.push({ role: 'assistant', content: cleanForSpeech(full) });
       if (full) void logTurn(text, cleanForSpeech(full, s.creator)); // PC and phone share it
-      if (nextTicket && (streamRef.current || phoneEarsRef.current)) {
+      if (nextTicket && (streamRef.current || phoneEarsRef.current || nextTicket.startsWith('dev-'))) {
         prompt.current = { ticket: nextTicket, expires: performance.now() + 12000 };
-        say({role: 'system', text: 'Say yes or no within 12 seconds.'});
+        say({role: 'system', text: nextTicket.startsWith('dev-') ? 'Answer yes or no within 12 seconds.' : 'Say yes or no within 12 seconds.'});
       }
       markSpoke();
       abortRef.current = null;
@@ -1590,6 +1599,7 @@ export function AstralPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (deviceDialog.current?.open) return;
       const typing = (e.target as HTMLElement)?.closest('input, textarea, select, .jv-tools, .jv-toolbtn');
       if (e.code === 'Space' && !typing) {
         e.preventDefault();
@@ -1844,12 +1854,15 @@ export function AstralPage() {
       )}
       <style>{CSS}</style>
       <div className="jv-grid" aria-hidden />
-      {/* Credit on every launch and in every screen recording */}
-      <div className="jv-splash" aria-hidden>
+      <div className="jv-splash">
         <div className="jv-brand">A·S·T·R·A·L</div>
-        <div className="jv-sub">Astral · Based on OpenUltron by Nitish</div>
-        <div className="jv-sub jv-url">{REPO}</div>
+        <div className="jv-sub">Astral by Futuxe</div>
+        <a className="jv-sub jv-url" href="https://github.com/Futuxe/astral-cdi/tree/astral-edition"
+          target="_blank" rel="noopener noreferrer">github.com/Futuxe/astral-cdi</a>
       </div>
+      {devicesOpen && !onPhone() && (
+        <dialog ref={deviceDialog} className="db" aria-labelledby="db-title" onClose={() => setDevicesOpen(false)} />
+      )}
 
       {onPhone() ? (
         <PhoneHud
@@ -1965,6 +1978,11 @@ export function AstralPage() {
               <Eye size={18} />
             </button>
           </Tip>
+          {!onPhone() && <Tip text="Device blocks · Connect accessories and a Raspberry Pi" side="bottom">
+            <button className="jv-icon" onClick={() => setDevicesOpen(true)} aria-label="Device blocks" aria-haspopup="dialog">
+              <Blocks size={18} />
+            </button>
+          </Tip>}
           {!onPhone() && <AstralFullscreen />}
           <Tip text="Activity log: every tool Astral used, newest first, with secrets hidden" side="bottom">
             <button className="jv-icon" onClick={openActions} aria-label="Activity log">
@@ -2826,7 +2844,8 @@ const CSS = `
 .jv-pair code{user-select:all;word-break:break-all;color:var(--acc)}
 .jv-splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);pointer-events:none;animation:jv-splash 2.6s ease forwards}
 .jv-splash .jv-brand{font-size:34px}
-.jv-splash .jv-url{text-transform:none;letter-spacing:.1em}
+.jv-splash .jv-url{text-transform:none;letter-spacing:.1em;pointer-events:auto;color:var(--text);text-underline-offset:4px}
+.jv-splash .jv-url:hover{color:var(--acc)}
 @keyframes jv-splash{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.jv-splash{display:none}}
 .jv-top{position:relative;display:flex;justify-content:space-between;align-items:center;padding:18px 24px}
