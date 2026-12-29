@@ -175,6 +175,7 @@ export function mountDeviceBlocks(dialog: HTMLDialogElement, endpoint: string, h
         <span class="db-chip ${sim ? 'db-sim' : 'db-real'}">${sim ? 'Simulated' : 'Live'}</span></div>
       <h3>${esc(link?.name || entry!.label)}</h3><code>${esc(selected)}</code>`;
     if (proposal) {
+      inspector.scrollTop = 0;
       inspector.innerHTML = head + `<div class="db-question" role="alert">
         <strong>${esc(proposal.message)}</strong>
         <p>${sim ? 'Only the simulator will change.' : 'This will control real hardware.'}</p>
@@ -213,7 +214,9 @@ export function mountDeviceBlocks(dialog: HTMLDialogElement, endpoint: string, h
 
   function draw(scroll = false) {
     if (!board) return;
-    if (!selected && board.links.length && !editing) selected = board.links[0].entity;
+    if (!editing && !board.links.some(link => link.entity === selected)) {
+      selected = board.links[0]?.entity || '';
+    }
     const badge = el('.db-bridge');
     badge.textContent = board.bridge === 'online' ? 'Home Assistant online' :
       board.bridge === 'error' ? 'Bridge unavailable' : 'Simulator ready';
@@ -224,7 +227,7 @@ export function mountDeviceBlocks(dialog: HTMLDialogElement, endpoint: string, h
     if (scroll) {
       canvas.querySelector('button.db-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       inspector.scrollTop = 0;
-      if (window.innerWidth <= 860) inspector.scrollIntoView({ block: 'nearest' });
+      if (window.innerWidth <= 900) inspector.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -239,9 +242,9 @@ export function mountDeviceBlocks(dialog: HTMLDialogElement, endpoint: string, h
   async function run(payload?: Payload) {
     if (busy || disposed) return;
     busy = true;
+    const before = document.activeElement;
     el('.db-work').inert = true;
     dialog.setAttribute('aria-busy', 'true');
-    const before = document.activeElement;
     try {
       let result: Result | undefined;
       if (payload && board) {
@@ -271,7 +274,10 @@ export function mountDeviceBlocks(dialog: HTMLDialogElement, endpoint: string, h
       busy = false;
       dialog.removeAttribute('aria-busy');
       el('.db-work').inert = false;
-      if (!proposal && before instanceof HTMLElement && before.isConnected) before.focus({preventScroll:true});
+      if (!proposal && before instanceof HTMLElement) {
+        const focus = before.isConnected ? before : canvas.querySelector<HTMLElement>('button.db-active');
+        focus?.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -281,6 +287,8 @@ export function mountDeviceBlocks(dialog: HTMLDialogElement, endpoint: string, h
     live = !demo(id);
     editing = !board.links.some(d => d.entity === id);
     draw(true);
+    if (editing) inspector.querySelector('input')?.focus({ preventScroll: true });
+    else canvas.querySelector<HTMLElement>('button.db-active')?.focus({ preventScroll: true });
     note(editing ? 'Choose a unique voice name, then attach this block.' : 'Block selected.');
   }
 

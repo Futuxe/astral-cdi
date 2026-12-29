@@ -624,7 +624,7 @@ export function AstralPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recogRef = useRef<any>(null);
   const heardRef = useRef<(said: string) => void>(() => {});
-    const prompt = useRef({ ticket: '', expires: 0 });
+  const prompt = useRef({ ticket: '', expires: 0 });
   const spokenRef = useRef(''); // reply currently being spoken (echo filter)
   const spokeAtRef = useRef(0); // when Astral last finished speaking
   const saidRef = useRef<{ at: number; text: string }[]>([]); // everything said in the last 20 s
@@ -1015,10 +1015,10 @@ export function AstralPage() {
 
   // ------------------------------------------------------------- conversation
   const respond = useCallback(
-    async (text: string, spoken = false) => {
+    async (text: string, spoken = false, typedDeviceTicket?: string) => {
       const runId = ++runIdRef.current;
-      const confirmation = (spoken || prompt.current.ticket.startsWith('dev-')) && shortAnswer(text, prompt.current.expires, performance.now())
-        ? prompt.current.ticket : undefined;
+      const confirmation = spoken && shortAnswer(text, prompt.current.expires, performance.now())
+        ? prompt.current.ticket : typedDeviceTicket;
       prompt.current = { ticket: '', expires: 0 };
       let nextTicket = '';
       const abort = new AbortController();
@@ -1210,7 +1210,25 @@ export function AstralPage() {
       // The brain adds live data, Gmail, PC control, memory and reminders,
       // streamed so speech starts on the first sentence. If it fails before
       // answering, we fall back to plain streaming chat below.
-      if (s.model !== LOCAL_MODEL && isSynced()) {
+      if (s.model === LOCAL_MODEL && !onPhone()) {
+        // This endpoint only matches attached blocks. It never calls a chat model.
+        try {
+          const response = await fetch(hub() + '/v1/astral/devices/voice', {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ conversation_id: 'voice', messages: [{ role: 'user', content: text }], spoken, confirmation }),
+            signal: abort.signal,
+          });
+          if (response.ok) {
+            const device = await response.json();
+            if (runId !== runIdRef.current) return;
+            if (device.ticket) nextTicket = device.ticket;
+            if (device.message) feed(device.message);
+          }
+        } catch {
+          if (runId !== runIdRef.current) return;
+        }
+      } else if (s.model !== LOCAL_MODEL && isSynced()) {
         try {
           const r = await fetch(hub() + '/v1/astral/reply/stream', {
             method: 'POST',
@@ -1279,6 +1297,9 @@ export function AstralPage() {
           orbRef.current.tools = 0;
           pollRef.current?.(); // "vision mode" and similar commands show at once
         }
+      }
+      if (!full && confirmation?.startsWith('dev-')) {
+        feed('I could not verify the device response. Check its state before trying again.');
       }
       for (const [url, req, headers] of full ? [] : routes) {
         try {
@@ -1548,10 +1569,10 @@ export function AstralPage() {
     else void startMic();
   }, [interrupt, resume, startMic, stopMic]);
 
-  const ask = (t: string) => {
+  const ask = (t: string, typedDeviceTicket?: string) => {
     interrupt();
     void stopRecorder();
-    void respond(t);
+    void respond(t, false, typedDeviceTicket);
   };
   const sendTyped = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1559,7 +1580,9 @@ export function AstralPage() {
     if (!t || t.startsWith('/')) return; // "/" only filters the tool menu
     setDraft('');
     setToolMenu(false);
-    ask(t);
+    // interrupt() clears the mic prompt. Preserve only this exact device answer.
+    const { ticket, expires } = prompt.current;
+    ask(t, ticket.startsWith('dev-') && shortAnswer(t, expires, performance.now()) ? ticket : undefined);
   };
   const savePhoneLink = (l: PhoneLink) => {
     const old = loadLink();
