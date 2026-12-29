@@ -225,6 +225,7 @@ def test_device_routes_and_bound_voice_reply(brain, monkeypatch, tmp_path):
     monkeypatch.setattr(voice_id, "active", lambda: False)
     monkeypatch.setattr(device_blocks, "board", device_blocks.DeviceBoard(tmp_path / "blocks.json"))
     monkeypatch.setattr(brain, "log_action", lambda *_: None)
+    monkeypatch.setattr(brain, "hud_listening", lambda: False)
     monkeypatch.setattr(assistant_tools, "is_own_echo", lambda *_: False)
     monkeypatch.setattr(assistant_tools, "remember_said", lambda *_: None)
     app = FastAPI()
@@ -257,5 +258,31 @@ def test_device_routes_and_bound_voice_reply(brain, monkeypatch, tmp_path):
     assert "closed" in reply("yes", plan["confirmation"])["text"]
     assert "no longer active" in reply("yes", plan["confirmation"])["text"]
     assert client.get(url).json()["links"][0]["state"] == "closed"
+    def local(message, ticket=None):
+        response = client.post(url + "/voice", json={
+            "conversation_id": "device-local-test", "confirmation": ticket,
+            "messages": [{"role": "user", "content": message}],
+        })
+        assert response.status_code == 200
+        return response.json()
+
+    stream = client.post("/v1/astral/reply/stream", json={
+        "conversation_id": "desktop", "desktop_stream": True, "spoken": True,
+        "messages": [{"role": "user", "content": "Turn on the desk light"}],
+    })
+    assert stream.status_code == 200
+    frames = [json.loads(line) for line in stream.text.splitlines()]
+    assert frames[-1]["done"] and frames[-1]["confirmation"].startswith("dev-")
+    assert "simulated" in frames[0]["text"].lower()
+    cancel = client.post("/v1/astral/reply/stream", json={
+        "conversation_id": "desktop", "desktop_stream": True, "spoken": True,
+        "confirmation": frames[-1]["confirmation"],
+        "messages": [{"role": "user", "content": "cancel"}],
+    })
+    assert "Cancelled" in cancel.text
+    assert local("What's the weather?") == {}
+    plan = local("Switch on the desk light")
+    assert "is on" in local("yes", plan["ticket"])["message"]
+    assert "no longer active" in local("yes", plan["ticket"])["message"]
     monkeypatch.setattr(owner_lock, "locked", lambda: True)
     assert client.get(url).status_code == 403

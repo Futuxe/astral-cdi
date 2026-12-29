@@ -156,6 +156,28 @@ class TestBlocks(unittest.TestCase):
         with self.assertRaises(db.DeviceError):
             self.board.answer("hud", plan["ticket"])
 
+    def test_stop_with_lost_connection_still_cancels(self):
+        self.setup_bridge()
+        self.change("attach", **self.door)
+        plan = self.board.voice("hud", "Close the garage")
+        self.rows["cover.garage"]["state"] = "unavailable"
+        with self.assertRaises(db.DeviceError):
+            self.board.voice("hud", "Stop the garage")
+        self.rows["cover.garage"]["state"] = "open"
+        with self.assertRaises(db.DeviceError):
+            self.board.answer("hud", plan["ticket"])
+        self.assertFalse(self.posts)
+
+    def test_two_clients_cannot_repeat_the_same_live_action(self):
+        self.setup_bridge()
+        self.change("attach", **self.door)
+        voice = self.board.voice("hud", "Close the garage")
+        button = self.change("prepare", entity="cover.garage", action="close")
+        self.change("confirm", ticket=button["ticket"])
+        with self.assertRaises(db.DeviceError):
+            self.board.answer("hud", voice["ticket"])
+        self.assertEqual(len(self.posts), 1)
+
     def test_missing_stale_or_unavailable_sensor(self):
         self.setup_bridge()
         self.change("attach", **self.door)

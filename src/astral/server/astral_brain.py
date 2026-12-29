@@ -1367,6 +1367,8 @@ def _who(addr: str) -> str:
 
 
 def _announce(d: dict[str, Any]) -> str:
+    if d.get("kind") == "device":
+        return d["message"]
     if d.get("kind") == "pc":
         return d["say"]
     return (
@@ -2126,16 +2128,8 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             return
 
     # Resolve exact local aliases before desktop shortcuts, Pilot and the model.
-    try:
-        device = device_blocks.board.voice(conv, last)
-    except device_blocks.DeviceError as exc:
-        yield str(exc)
-        return
+    device = _device_message(conv, last)
     if device:
-        if device.get("ticket"):
-            _DRAFTS[conv] = {"kind": "device", "ts": time.time(), **device}
-        else:
-            log_action(conv, "device", {}, device["message"])
         yield device["message"]
         return
 
@@ -3298,6 +3292,19 @@ def _local_only(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Only from this PC")
 
 
+def _device_message(conv: str, text: str):
+    try:
+        device = device_blocks.board.voice(conv, text)
+    except device_blocks.DeviceError as exc:
+        return {"message": str(exc)}
+    if device:
+        if device.get("ticket"):
+            _DRAFTS[conv] = {"kind": "device", "ts": time.time(), **device}
+        else:
+            log_action(conv, "device", {}, device["message"])
+    return device
+
+
 def _device_pc(request: Request) -> bool:
     from astral import owner_lock, phone_link
 
@@ -3307,6 +3314,24 @@ def _device_pc(request: Request) -> bool:
         and not request.headers.get("forwarded")
         and (not owner_lock.locked() or owner_lock.owner_ok.get())
     )
+
+
+@astral_router.post("/v1/astral/devices/voice")
+def astral_device_voice(request: Request, req: _ReplyRequest) -> dict[str, Any]:
+    """Local-only HUD mode must never enter the cloud fallback or Pilot for a device lookup."""
+    _check(request, json_body=True)
+    if not _device_pc(request):
+        raise HTTPException(403, "Use the owner's PC.")
+    conv = req.conversation_id
+    if req.confirmation:
+        if not req.confirmation.startswith("dev-"):
+            raise HTTPException(400, "Invalid device confirmation.")
+        return {"message": _answer_prompt(req, request)}
+    if not req.messages or req.messages[-1].get("role") != "user":
+        return {}
+    if _DRAFTS.get(conv, {}).get("kind") == "device":
+        _DRAFTS.pop(conv, None)
+    return _device_message(conv, req.messages[-1].get("content", "")) or {}
 
 
 @astral_router.get("/v1/astral/devices")

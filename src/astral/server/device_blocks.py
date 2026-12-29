@@ -309,15 +309,19 @@ class DeviceBoard:
             raise DeviceError(f"{item['name']} is {state}. No close command sent.")
         return state
 
+    def _retire(self, entity):
+        self.pending = {k: v for k, v in self.pending.items() if v[2] != entity}
+
     def _prepare(self, data, entity, action, channel):
+        if action == "stop":
+            # Withdraw closure proposals even if the bridge is offline.
+            self._retire(entity)
         state = self._check(data, entity, action)
         name = data["links"][entity]["name"]
         prefix = "Simulated " if entity in _DEMO else ""
         if action == "status" or action == state:
             return {"message": f"{prefix}{name} is {state}."}
         if action == "stop":
-            # Never wait for a yes to stop. Retire outstanding close proposals.
-            self.pending = {k: v for k, v in self.pending.items() if v[2] != entity}
             return self._send(data, entity, action)
         verb = "Close" if action == "close" else "Turn " + action
         target = ("simulated " if prefix else "live ") + name
@@ -338,6 +342,7 @@ class DeviceBoard:
         if (revision != data["revision"] or time.monotonic() > deadline
                 or self._check(data, entity, action) != state or time.monotonic() > deadline):
             raise DeviceError("The request expired or the device changed. Ask again.")
+        self._retire(entity)
         return self._send(data, entity, action)
 
     def _send(self, data, entity, action):
