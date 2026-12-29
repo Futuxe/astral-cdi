@@ -33,6 +33,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from astral import languages, request_tuning
+from astral.server import device_blocks
 from astral.engine.openai_compat_engines import normalize_openai_base_url
 from astral.first_run import has_model, ollama_host, ollama_models
 from astral.server.cloud_router import _int_env
@@ -1376,6 +1377,11 @@ def _announce(d: dict[str, Any]) -> str:
 
 def _approved(conv: str, draft: dict[str, Any], last: str) -> str | None:
     """Handle a pending draft/action. Returns the reply, or None to continue normally."""
+    if draft.get("kind") == "device":
+        # Only _answer_prompt may consume an exact, single-use ticket.
+        if _YES.match(last):
+            return "That confirmation is no longer active. Ask for the device again."
+        return "Cancelled." if _NO.match(last) else None
     tool = draft.get("tool", "draft_email" if draft.get("kind") != "pc" else "")
     approves = _YES.match(last) or (
         draft.get("kind") == "pc" and _restates(last, draft.get("say", ""))
@@ -2119,6 +2125,20 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             yield done
             return
 
+    # Resolve exact local aliases before desktop shortcuts, Pilot and the model.
+    try:
+        device = device_blocks.board.voice(conv, last)
+    except device_blocks.DeviceError as exc:
+        yield str(exc)
+        return
+    if device:
+        if device.get("ticket"):
+            _DRAFTS[conv] = {"kind": "device", "ts": time.time(), **device}
+        else:
+            log_action(conv, "device", {}, device["message"])
+        yield device["message"]
+        return
+
     quick = _instant(conv, last)
     if quick is not None:
         yield quick
@@ -2430,10 +2450,12 @@ class _ReplyRequest(BaseModel):
 
 def _ticket(conv):
     draft = _DRAFTS.get(conv)
-    return str(draft["ts"]) if draft and _confirm_pending(conv) else None
+    if not draft or not _confirm_pending(conv):
+        return None
+    return draft["ticket"] if draft.get("kind") == "device" else str(draft["ts"])
 
 
-def _answer_prompt(req):
+def _answer_prompt(req, request=None):
     # A one-word answer can only act on the exact proposal heard by this client.
     from astral.voice_gate import short_reply
     conv = req.conversation_id
@@ -2446,12 +2468,21 @@ def _answer_prompt(req):
     if _unverified_spoken_reply(conv, req.spoken, [{"role": "user", "content": answer}]):
         return _UNVERIFIED.strip()
     draft = _DRAFTS.get(conv)
-    if draft is None or str(draft.get("ts")) != req.confirmation:
+    if draft is None or _ticket(conv) != req.confirmation:
         return "That confirmation is no longer active."
     if _DRAFTS.pop(conv, None) is not draft:
         return "The action has changed. Please ask again."
     if answer == "no":
         return "Cancelled."
+    if draft.get("kind") == "device":
+        if draft["live"] and (request is None or not _device_pc(request)):
+            return "Confirm live device actions from the owner's PC."
+        try:
+            result = device_blocks.board.answer(conv, draft["ticket"])
+        except device_blocks.DeviceError as exc:
+            result = str(exc)
+        log_action(conv, "approved:device", {"request": draft["message"]}, result)
+        return result
     return _approved(conv, draft, "yes") or "No action taken."
 
 
@@ -2527,7 +2558,7 @@ def astral_apps(request: Request, day: str = "today") -> dict[str, Any]:
 def astral_reply(req: _ReplyRequest, request: Request) -> dict[str, Any]:
     _check(request, json_body=True)
     if req.confirmation is not None:
-        return {"text": _answer_prompt(req), "draft_pending": False}
+        return {"text": _answer_prompt(req, request), "draft_pending": False}
     if _unverified_spoken_reply(req.conversation_id, req.spoken, req.messages):
         return {"text": _UNVERIFIED.strip(), "draft_pending": True}
     try:
@@ -2560,7 +2591,7 @@ def astral_reply_stream(req: _ReplyRequest, request: Request) -> StreamingRespon
 
         said = ""  # each sentence is remembered as soon as it's complete
         if req.confirmation is not None:
-            yield _answer_prompt(req)
+            yield _answer_prompt(req, request)
             return
         if _unverified_spoken_reply(req.conversation_id, req.spoken, req.messages):
             yield _UNVERIFIED
@@ -3265,6 +3296,42 @@ def _local_only(request: Request) -> None:
 
     if not phone_link.is_local(request.headers):
         raise HTTPException(status_code=403, detail="Only from this PC")
+
+
+def _device_pc(request: Request) -> bool:
+    from astral import owner_lock, phone_link
+
+    return bool(
+        request.client and request.client.host in {"127.0.0.1", "::1"}
+        and phone_link.is_local(request.headers)
+        and not request.headers.get("forwarded")
+        and (not owner_lock.locked() or owner_lock.owner_ok.get())
+    )
+
+
+@astral_router.get("/v1/astral/devices")
+def astral_devices(request: Request) -> dict[str, Any]:
+    _check(request)
+    if not _device_pc(request):
+        raise HTTPException(403, "Open Device blocks from the owner's PC.")
+    try:
+        return device_blocks.board.snapshot()
+    except device_blocks.DeviceError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@astral_router.post("/v1/astral/devices")
+def astral_devices_edit(request: Request, edit: device_blocks.Edit) -> dict[str, Any]:
+    _check(request, json_body=True)
+    if not _device_pc(request):
+        raise HTTPException(403, "Open Device blocks from the owner's PC.")
+    try:
+        result = device_blocks.board.change(edit)
+    except device_blocks.DeviceError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    log_action("dashboard", "devices:" + edit.op,
+               {"entity": edit.entity, "action": edit.action}, result["message"])
+    return result
 
 
 def _tailnet_address() -> str | None:

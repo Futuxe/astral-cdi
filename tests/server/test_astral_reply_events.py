@@ -213,3 +213,49 @@ def test_hud_heart_uses_local_pack_only(brain, monkeypatch):
     assert client.post("/v1/astral/speak",json=request).status_code == 503
     assert client.post("/v1/astral/speak",json={**request,"pack_voice":"other"}).status_code == 422
     online.assert_not_called()
+
+
+def test_device_routes_and_bound_voice_reply(brain, monkeypatch, tmp_path):
+    from astral import owner_lock, voice_id
+    from astral.server import device_blocks
+
+    monkeypatch.setenv("ASTRAL_HA_URL", "")
+    monkeypatch.setenv("ASTRAL_HA_TOKEN", "")
+    monkeypatch.setattr(owner_lock, "locked", lambda: False)
+    monkeypatch.setattr(voice_id, "active", lambda: False)
+    monkeypatch.setattr(device_blocks, "board", device_blocks.DeviceBoard(tmp_path / "blocks.json"))
+    monkeypatch.setattr(brain, "log_action", lambda *_: None)
+    monkeypatch.setattr(assistant_tools, "is_own_echo", lambda *_: False)
+    monkeypatch.setattr(assistant_tools, "remember_said", lambda *_: None)
+    app = FastAPI()
+    app.include_router(brain.astral_router)
+    url = "/v1/astral/devices"
+    client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 4100))
+    assert client.get(url, headers={"origin": "https://example.org"}).status_code == 403
+    assert client.get(url, headers={"forwarded": "for=192.0.2.1"}).status_code == 403
+    revision = client.get(url).json()["revision"]
+    assert client.post(url, json={"op": "demo", "revision": revision}).status_code == 200
+    assert client.post(url, json={"op": "reset", "revision": revision}).status_code == 409
+
+    def reply(message, ticket=None):
+        response = client.post("/v1/astral/reply", json={
+            "conversation_id": "device-test", "spoken": True, "confirmation": ticket,
+            "messages": [{"role": "user", "content": message}],
+        })
+        assert response.status_code == 200
+        return response.json()
+
+    plan = reply("Close the studio door")
+    assert plan["confirmation"].startswith("dev-")
+    assert "no longer active" in reply("yes", "wrong")["text"]
+    assert "Cancelled" in reply("no", plan["confirmation"])["text"]
+    assert "open" in reply("Check the studio door")["text"]
+    plan = reply("Close the studio door")
+    assert "no longer active" in reply("yes")["text"]
+    assert "open" in reply("Check the studio door")["text"]
+    plan = reply("Close the studio door")
+    assert "closed" in reply("yes", plan["confirmation"])["text"]
+    assert "no longer active" in reply("yes", plan["confirmation"])["text"]
+    assert client.get(url).json()["links"][0]["state"] == "closed"
+    monkeypatch.setattr(owner_lock, "locked", lambda: True)
+    assert client.get(url).status_code == 403
