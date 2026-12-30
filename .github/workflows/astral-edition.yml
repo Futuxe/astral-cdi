@@ -289,7 +289,8 @@ jobs:
           xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build
           plist="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Astral.app/Info.plist"
           echo "Astral build $(plutil -extract CFBundleShortVersionString raw "$plist") ($(plutil -extract CFBundleVersion raw "$plist"))"
-          /usr/bin/test "$(plutil -extract MinimumOSVersion raw "$plist")" = "17.0"
+          echo "Minimum OS $(plutil -extract MinimumOSVersion raw "$plist")"
+          test "$(plutil -extract MinimumOSVersion raw "$plist")" = "17.0"
           cd "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator"
           ditto -c -k --keepParent Astral.app "$GITHUB_WORKSPACE/Astral-Simulator.zip"
           echo "iOS builds successful"
