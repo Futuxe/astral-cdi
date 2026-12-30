@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: '17d7716166e96ee430b9c499f6f04ba44bf4f20b'
+  SOURCE: 'c94e675cfa6f17980d17cf5633608c62d37e8b60'
 jobs:
   interface:
     if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]')"
@@ -212,6 +212,7 @@ jobs:
         run: |
           swiftc --version
           swiftc -frontend -parse Astral/*.swift
+          uname -m
           swiftc Astral/Commands.swift Astral/Routines.swift Tests.swift -o "$RUNNER_TEMP/commands"
           "$RUNNER_TEMP/commands"
           python3 - <<'PY'
@@ -251,7 +252,7 @@ jobs:
           if (!(Test-Path 'Setup Astral.cmd') -or !(Test-Path 'Start Astral.cmd')) { throw 'Missing setup files' }
   iphone:
     if: "contains(github.event.head_commit.message, '[iphone-check]')"
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -271,14 +272,20 @@ jobs:
           if choices:
               print(f"DEVELOPER_DIR={choices[max(choices)]}/Contents/Developer")
           PY
-      - name: Test commands and build for iPhone
+      - name: Check iPhone voice commands, routines and recent conversations
         working-directory: ios
         run: |
           xcodebuild -version
           echo "SDK $(xcrun --sdk iphoneos --show-sdk-version)"
           swiftc Astral/Commands.swift Astral/Routines.swift Tests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
+      - name: Build unsigned iPhone app
+        working-directory: ios
+        run: |
           xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS' -configuration Release -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO build
+      - name: Build the Apple Silicon simulator app
+        working-directory: ios
+        run: |
           xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build
           plist="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Astral.app/Info.plist"
           echo "Astral build $(plutil -extract CFBundleShortVersionString raw "$plist") ($(plutil -extract CFBundleVersion raw "$plist"))"
