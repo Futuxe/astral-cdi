@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SOURCE: 'ec7ad292068fc4a7b1974c4c4b841b7d299e5621'
+  SOURCE: '17d7716166e96ee430b9c499f6f04ba44bf4f20b'
 jobs:
   interface:
     if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[iphone-check]')"
@@ -199,7 +199,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   portable:
-    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[voice-check]') && !contains(github.event.head_commit.message, '[device-check]')"
+    if: "!contains(github.event.head_commit.message, '[setup-check]') && !contains(github.event.head_commit.message, '[voice-check]') && !contains(github.event.head_commit.message, '[device-check]') && !contains(github.event.head_commit.message, '[iphone-check]')"
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -258,14 +258,31 @@ jobs:
         with:
           ref: ${{ env.SOURCE }}
           persist-credentials: false
+      - name: Select the newest stable Xcode installed on this runner
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          from pathlib import Path
+          import re
+          choices = {}
+          for app in Path('/Applications').glob('Xcode_*.app'):
+              m = re.fullmatch(r'Xcode_([0-9.]+)\.app',app.name)
+              if m:
+                  choices[tuple(map(int,m[1].split('.')))] = app
+          if choices:
+              print(f"DEVELOPER_DIR={choices[max(choices)]}/Contents/Developer")
+          PY
       - name: Test commands and build for iPhone
         working-directory: ios
         run: |
           xcodebuild -version
+          echo "SDK $(xcrun --sdk iphoneos --show-sdk-version)"
           swiftc Astral/Commands.swift Astral/Routines.swift Tests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
           xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS' -configuration Release -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO build
           xcodebuild -quiet -project Astral.xcodeproj -scheme Astral -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO build
+          plist="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/Astral.app/Info.plist"
+          echo "Astral build $(plutil -extract CFBundleShortVersionString raw "$plist") ($(plutil -extract CFBundleVersion raw "$plist"))"
+          /usr/bin/test "$(plutil -extract MinimumOSVersion raw "$plist")" = "17.0"
           cd "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator"
           ditto -c -k --keepParent Astral.app "$GITHUB_WORKSPACE/Astral-Simulator.zip"
           echo "iOS builds successful"
@@ -332,6 +349,12 @@ jobs:
           test -s "$data/Documents/test-time.txt"
           echo "Simulator response: $(cat "$data/Documents/test-time.txt")"
           xcrun simctl terminate "$udid" "$id"
+          for tab in routines computer settings; do
+            SIMCTL_CHILD_ASTRAL_PREVIEW="$tab" xcrun simctl launch "$udid" "$id"
+            sleep 4
+            xcrun simctl io "$udid" screenshot "Astral-iPhone-$tab.png"
+            xcrun simctl terminate "$udid" "$id"
+          done
           echo "iOS simulator launch and routine checks passed"
       - uses: actions/upload-artifact@v6
         if: always()
